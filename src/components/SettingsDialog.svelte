@@ -1,9 +1,14 @@
 <script lang="ts">
-  import { store, FONTS } from '../lib/lesson.svelte'
+  import { store, FONTS, APP_ICONS, markUrl } from '../lib/lesson.svelte'
   import type { Audience, Lazy, PdfOption, Script } from '../lib/types'
   import Icon from './Icon.svelte'
   import Segmented from './Segmented.svelte'
   import Switch from './Switch.svelte'
+  import { updater } from '../lib/update.svelte'
+  import { appVersion } from '../lib/platform'
+
+  let version = $state('')
+  appVersion().then(v => (version = v))
 
   const AUDIENCES: [Audience, string][] = [['en', 'English'], ['zh', '普通話'], ['yue', '廣東話']]
   const SCRIPTS: [Script, string][] = [['auto', 'Auto'], ['traditional', 'Traditional'], ['simplified', 'Simplified']]
@@ -47,7 +52,7 @@
     </button>
   </header>
 
-  <h3>Fonts</h3>
+  <h3 class="barred">Fonts</h3>
   <ul>
     {#each FONT_CHOICES as [key, kind, label] (key)}
       <li>
@@ -66,7 +71,7 @@
         you install them on this computer.</p>
     </li>
   </ul>
-  <h3>Readings</h3>
+  <h3 class="barred">Readings</h3>
   <ul>
     <li>
       <span class="name">Characters</span>
@@ -79,14 +84,32 @@
       <p>懶音: n- as l-, no ng-, gw- and kw- as g- and k- before o, ng as m (你 lei5, 我 o5); all mergers also -ng as -n and -k as -t (講 gon2)</p>
     </li>
   </ul>
-  <h3>Preview</h3>
+  <h3 class="barred">App icon</h3>
+  <ul>
+    <li>
+      <div class="icons" role="radiogroup" aria-label="App icon">
+        {#each APP_ICONS as [mark, name] (mark)}
+          <label class:on={store.appIcon === mark} title={name}>
+            <input type="radio" class="visually-hidden" name="app-icon" checked={store.appIcon === mark}
+              onchange={() => store.setAppIcon(mark)} />
+            <picture>
+              <source srcset={markUrl(mark, true)} media="(prefers-color-scheme: dark)" />
+              <img src={markUrl(mark, false)} alt={name} width="52" height="52" />
+            </picture>
+          </label>
+        {/each}
+      </div>
+      <p>The icon in the Dock or the taskbar while JyutPen runs. Finder, Launchpad and the Start menu keep 粵.</p>
+    </li>
+  </ul>
+  <h3 class="barred">Preview</h3>
   <ul>
     <li>
       <Switch label="Fancy Jyutping" checked={store.fancyPreview} onchange={on => store.setFancyPreview(on)} />
       <p>The same tone strokes as the PDF, above the characters on screen</p>
     </li>
   </ul>
-  <h3>PDF</h3>
+  <h3 class="barred">PDF</h3>
   <ul>
     <li>
       <span class="name">The students speak</span>
@@ -102,6 +125,16 @@
     {/each}
   </ul>
 
+  {#if updater.enabled}
+    <h3 class="barred">Updates</h3>
+    <ul>
+      <li>
+        <Switch label="Check for updates automatically" checked={updater.auto} onchange={on => updater.setAuto(on)} />
+        <button class="btn" onclick={() => { store.settingsOpen = false; updater.check(true) }}>Check now</button>
+        <p>JyutPen {version}. The check asks GitHub for the newest version and sends nothing about you or your lessons; nothing is downloaded until you click.</p>
+      </li>
+    </ul>
+  {/if}
   <footer>The fonts, the readings and the PDF settings are kept in the lesson and carried over to a new one.</footer>
 </dialog>
 
@@ -112,7 +145,7 @@
     overflow-y: auto;
     padding: 0;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 18px;
     background: var(--surface);
     color: var(--text);
     box-shadow: var(--shadow);
@@ -132,12 +165,7 @@
     font-size: 15px;
   }
   h3 {
-    margin: 10px 20px 0;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-2);
+    margin: 14px 20px 0;
   }
   ul {
     list-style: none;
@@ -193,6 +221,27 @@
     margin: 0;
     font-size: 12.5px;
     color: var(--text-3);
+  }
+  .icons {
+    display: flex;
+    gap: 10px;
+  }
+  .icons label {
+    padding: 3px;
+    border: 2px solid transparent;
+    border-radius: 16px;
+    cursor: pointer;
+    line-height: 0;
+  }
+  .icons label:hover {
+    border-color: var(--border-strong);
+  }
+  .icons label.on {
+    border-color: var(--brand);
+  }
+  .icons label:has(input:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
   footer {
     padding: 12px 20px 16px;

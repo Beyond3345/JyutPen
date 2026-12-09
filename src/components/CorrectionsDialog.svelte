@@ -73,7 +73,7 @@
     max-height: min(640px, calc(100vh - 48px));
     padding: 0;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 18px;
     background: var(--surface);
     color: var(--text);
     box-shadow: var(--shadow);

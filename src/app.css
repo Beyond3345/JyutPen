@@ -4,34 +4,43 @@
 :root {
   color-scheme: light dark;
 
-  --bg: #f6f6f7;
-  --surface: #ffffff;
-  --surface-2: #f1f1f3;
+  /* paper, ink and one vermilion, as in the app icon */
+  --bg: #f6f6f4;
+  --surface: #fdfdfc;
+  --surface-2: #eeeeeb;
   --hover: rgb(24 24 27 / 0.05);
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
+  --border: #e2e2de;
+  --border-strong: #cdcdc8;
   --text: #18181b;
-  --text-2: #4b4b53;
-  --text-3: #696972;
-  --track-off: #8e8e96;
+  --text-2: #4b4b50;
+  --text-3: #6a6a6f;
+  --track-off: #8e8e93;
 
-  /* ink, like the brush character of the icon */
+  /* ink for the controls */
   --accent: #18181b;
-  --accent-hover: #3f3f46;
-  --on-accent: #ffffff;
+  --accent-hover: #3a3a3f;
+  --on-accent: #fdfdfc;
 
-  /* the marks of the preview, kept apart from the accent */
-  --correct: #2563eb;
-  --correct-soft: rgb(37 99 235 / 0.1);
+  /* the main action is the one vermilion pill of a screen, as the icon has one bar */
+  --primary: #d63b25;
+  --primary-hover: #bf331f;
+  --on-primary: #ffffff;
+
+  /* the vermilion of the icon's reading bar: --brand for shapes, --correct for
+     small text (4.5:1 on paper). It marks what the teacher has to look at:
+     a corrected reading and a missing one. */
+  --brand: #e5432d;
+  --correct: #c8371f;
+  --correct-soft: rgb(229 67 45 / 0.1);
   --guess: #b45309;
   --warn-text: #b45309;
-  --missing: #b91c1c;
-  --missing-soft: rgb(220 38 38 / 0.08);
+  --missing: #c8371f;
+  --missing-soft: rgb(229 67 45 / 0.1);
 
-  --focus: #3b82f6;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 10px 30px rgb(0 0 0 / 0.12);
-  --radius: 8px;
-  --radius-sm: 6px;
+  --focus: #18181b;
+  --shadow: 0 1px 2px rgb(24 24 27 / 0.05), 0 12px 32px rgb(24 24 27 / 0.12);
+  --radius: 12px;
+  --radius-sm: 8px;
 
   --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   /* --chinese-font and --jyutping-font are the fonts chosen in Settings (lib/platform.ts) */
@@ -42,29 +51,34 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f0f11;
-    --surface: #18181b;
-    --surface-2: #222226;
+    --bg: #141417;
+    --surface: #1c1c20;
+    --surface-2: #26262b;
     --hover: rgb(244 244 245 / 0.06);
-    --border: #2a2a2f;
-    --border-strong: #3a3a41;
+    --border: #2c2c31;
+    --border-strong: #3d3d43;
     --text: #f4f4f5;
-    --text-2: #b4b4bc;
-    --text-3: #8a8a93;
+    --text-2: #b6b6bc;
+    --text-3: #8c8c93;
     --track-off: #62626b;
 
     --accent: #f4f4f5;
-    --accent-hover: #d4d4d8;
+    --accent-hover: #d6d6da;
     --on-accent: #18181b;
 
-    --correct: #6ea8fe;
-    --correct-soft: rgb(110 168 254 / 0.14);
+    --primary: #ff5d47;
+    --primary-hover: #ff7866;
+    --on-primary: #18181b;
+
+    --brand: #ff5d47;
+    --correct: #ff6b57;
+    --correct-soft: rgb(255 93 71 / 0.16);
     --guess: #fbbf24;
     --warn-text: #fbbf24;
-    --missing: #f87171;
-    --missing-soft: rgb(248 113 113 / 0.12);
+    --missing: #ff6b57;
+    --missing-soft: rgb(255 93 71 / 0.14);
 
-    --focus: #6ea8fe;
+    --focus: #f4f4f5;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px rgb(0 0 0 / 0.55);
   }
 }
@@ -110,15 +124,41 @@ textarea {
   outline-offset: 2px;
 }
 
-/* buttons: a quiet one by default, the ink one for the main action */
+::selection {
+  background: var(--correct-soft);
+}
+
+/* a label under the short vermilion bar of the icon, as a reading sits above a character */
+.barred {
+  position: relative;
+  padding-top: 9px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.barred::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--brand);
+}
+
+/* buttons: pills, like the ends of the icon's strokes; a quiet one by default,
+   the ink one for the main action */
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 32px;
-  padding: 0 12px;
+  padding: 0 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: 16px;
+  font-weight: 500;
   background: var(--surface);
   color: var(--text);
   white-space: nowrap;
@@ -137,14 +177,15 @@ textarea {
 }
 
 .btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
 }
 
 .btn.primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
 }
 
 .btn.ghost {
@@ -176,9 +217,10 @@ textarea {
   text-align: center;
 }
 
+/* on the vermilion button, so in ink */
 .badge.alert {
-  background: var(--missing);
-  color: var(--on-accent);
+  background: var(--text);
+  color: var(--surface);
 }
 
 .visually-hidden {

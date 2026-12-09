@@ -194,6 +194,17 @@ corrections. The lesson on screen is also kept between launches, so closing
 the app loses nothing, and New and Open ask before replacing changes that are
 not saved in a file.
 
+### Updates
+
+JyutPen asks GitHub for a newer version when it starts and every six hours
+(Settings → Updates turns this off; Check now asks at once). A newer version
+shows as a pill in the header; nothing is downloaded until you click
+Download & Update, and nothing is installed until you click Restart to
+Update, which saves the lesson on screen first. Later hides the pill for a
+day, Skip until a newer version. An update is installed only if its
+signature matches the key built into the app. On macOS the app must be in
+Applications (or any folder you can write to), not run from the disk image.
+
 ### Presenting in class
 
 A− and A+ change the size of the annotated text, and Present shows only the
@@ -296,23 +307,45 @@ Windows installer on a Windows computer and add it to such a release.
 ### Changing the app icon
 
 The icon is `src-tauri/icons/AppIcon.icon`, an Icon Composer document: 粵 in
-Noto Serif CJK HK Bold under jyut⁶ in Source Sans 3 Semibold, joined by a blue
-brace, over two glass waves. Each layer has its colours for the light and the
-dark look, and white for the tinted one; macOS 26 and later show it with the
-Liquid Glass effect.
+GenSen Rounded TW Bold (SIL Open Font License) on paper, with a short
+vermilion bar above it for its reading. Each layer has its colours for the
+light and the dark look, and white for the tinted one.
+
+Settings → App icon offers three other marks: J, a practice cell and a seal.
+They are in `src-tauri/icons/marks`: `<mark>-light.svg` and `-dark.svg` for the
+header and Settings, `<mark>.png` for the Dock, `<mark>-square.png` for the
+Windows taskbar. The chosen mark replaces the icon only while the app runs;
+the app bundle, Finder, Launchpad and the Start menu keep 粵.
 
 1. Edit `src-tauri/icons/AppIcon.icon` in Icon Composer
 2. Run `scripts/icon.sh` (it needs Xcode 26 or later). It compiles the icon
    into `src-tauri/icons/Assets.car`, which the app carries, and exports it
    for the systems that cannot use it: `icon-source.png` (the light icon on
-   the 1024 px grid of macOS icons), the `.icns` of older macOS, the Windows
-   `.ico` and the PNGs made from it by `tauri icon`, and `mark-light.png` and
-   `mark-dark.png` for the window's header
+   the 1024 px grid of macOS icons), the `.icns` of older macOS, and the
+   Windows `.ico` and the PNGs made from it by `tauri icon`
+3. If mark A changed, also update `src-tauri/icons/marks/A-*`
 
 The builds take `Assets.car` as it is rather than compiling the `.icon`
 themselves: `actool`'s background server fails ("failed to run actool", "Bad
 file descriptor") when Tauri is the program that starts it, so `icon.sh`
 stops any running server first and compiles from the shell.
+
+### Signing updates
+
+The updater installs only archives signed with the key whose public half is
+`plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. Make the key once
+and keep the private half out of the repository:
+
+```sh
+npx tauri signer generate -w ~/.tauri/jyutpen.key
+```
+
+Put the contents of `~/.tauri/jyutpen.key.pub` into `pubkey`, and the private
+key and its password into the repository secrets `TAURI_SIGNING_PRIVATE_KEY`
+and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. A release then attaches the signed
+archives and `latest.json`, and is published only when `latest.json` lists
+every platform. Losing the private key means the installed copies can no
+longer be updated and must be reinstalled by hand.
 
 ### Changing the PDF template
 

@@ -7,9 +7,16 @@ import { python, startPython } from './python'
 import { TAURI, kv, appVersion, commands, askSaveDiscard, askClearHistory, setFullscreen, loadFont, systemFont, type KV } from './platform'
 import type { Font, Item, Kind, Lesson, PdfOption, Row } from './types'
 import fontList from '../../py/fonts.json'
+import { updater } from './update.svelte'
 
 export const KIND_LABEL: Record<Kind, string> = { char: 'Character', word: 'Word', sentence: 'Sentence' }
 export const FONTS = fontList as Font[]
+
+// the app icons, src-tauri/icons/marks/<key>-light.svg and -dark.svg
+export type AppIcon = 'A' | 'B' | 'E' | 'G'
+export const APP_ICONS: [AppIcon, string][] = [['A', '粵'], ['B', 'J'], ['E', 'Practice cell'], ['G', 'Seal']]
+export const markUrl = (mark: AppIcon, dark: boolean) =>
+  new URL(`../../src-tauri/icons/marks/${mark}-${dark ? 'dark' : 'light'}.svg`, import.meta.url).href
 export const fontById = (id: string) => FONTS.find(f => f.id === id)!
 const defaultFont = (kind: Font['kind']) => FONTS.find(f => f.kind === kind && f.default)!.id
 
@@ -83,6 +90,8 @@ class Store {
   dirty = $state(false)
   size = $state(28)
   fancyPreview = $state(true)
+  /** the app's icon: A, or one of the other marks of src-tauri/icons/marks */
+  appIcon = $state<AppIcon>('A')
   ready = $state(false)
   loadError = $state<string | null>(null)
   exporting = $state(false)
@@ -134,7 +143,11 @@ class Store {
     this.dirty = (await this.#settings.get<boolean>('dirty')) ?? false
     this.size = clampSize((await this.#settings.get<number>('size')) ?? 28)
     this.fancyPreview = (await this.#settings.get<boolean>('fancyPreview')) ?? true
+    const icon = await this.#settings.get<string>('appIcon')
+    this.appIcon = APP_ICONS.find(([k]) => k === icon)?.[0] ?? 'A'
+    if (this.appIcon !== 'A') commands.setAppIcon(this.appIcon).catch(() => {})
     const testing = await commands.selfTest()
+    updater.init(this.#settings, testing)
     const start = performance.now()
     try {
       await startPython()
@@ -266,9 +279,16 @@ class Store {
   }
 
   #saveDraft() {
-    this.#settings.set('draft', $state.snapshot(this.lesson))
-    this.#settings.set('path', this.path)
-    this.#settings.set('dirty', this.dirty)
+    return Promise.all([this.#settings.set('draft', $state.snapshot(this.lesson)),
+      this.#settings.set('path', this.path), this.#settings.set('dirty', this.dirty)])
+  }
+
+  /** writes the draft and the history to disk now (before an update restarts the
+   * app); throws if either cannot be written */
+  async flush() {
+    clearTimeout(this.#draftTimer)
+    await this.#saveDraft()
+    await Promise.all([this.#settings.save(), this.#db.save()])
   }
 
   set<K extends 'title' | 'author' | 'date' | 'audience' | 'chineseFont' | 'jyutpingFont' | 'script' | 'lazy' | PdfOption>(field: K, value: Lesson[K]) {
@@ -284,6 +304,12 @@ class Store {
   setFancyPreview(on: boolean) {
     this.fancyPreview = on
     this.#settings.set('fancyPreview', on)
+  }
+
+  setAppIcon(mark: AppIcon) {
+    this.appIcon = mark
+    this.#settings.set('appIcon', mark)
+    commands.setAppIcon(mark).catch(e => this.notify(String(e), true))
   }
 
   async setPresent(on: boolean) {

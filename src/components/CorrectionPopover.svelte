@@ -108,7 +108,7 @@
     max-width: min(460px, calc(100vw - 16px));
     padding: 14px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 16px;
     background: var(--surface);
     box-shadow: var(--shadow);
   }
@@ -201,7 +201,7 @@
   }
   .actions .btn {
     height: 30px;
-    padding: 0 10px;
+    padding: 0 12px;
   }
   .grow {
     flex: 1;

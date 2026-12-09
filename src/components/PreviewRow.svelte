@@ -138,7 +138,7 @@
     border-bottom: 1px solid var(--border-strong);
   }
   .seg.word {
-    border-bottom: 2px solid var(--correct);
+    border-bottom: 2px solid var(--brand);
   }
   .char.guess {
     text-decoration: underline dotted var(--guess);

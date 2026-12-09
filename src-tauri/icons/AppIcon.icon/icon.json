@@ -2,64 +2,34 @@
   "fill-specializations": [
     {
       "value": {
-        "linear-gradient": [
-          "extended-srgb:0.98431,0.98824,0.99608,1.00000",
-          "extended-srgb:0.89412,0.92549,0.96863,1.00000"
-        ]
+        "solid": "extended-srgb:0.96471,0.96471,0.95686,1.00000"
       }
     },
     {
       "appearance": "dark",
       "value": {
-        "linear-gradient": [
-          "extended-srgb:0.13333,0.16863,0.22745,1.00000",
-          "extended-srgb:0.04706,0.06275,0.09412,1.00000"
-        ]
+        "solid": "extended-srgb:0.07843,0.07843,0.09020,1.00000"
       }
     }
   ],
   "groups": [
     {
-      "name": "Type",
+      "name": "Mark",
       "layers": [
         {
-          "name": "jyut6",
-          "image-name": "jyut.svg",
-          "glass": true,
+          "name": "reading",
+          "image-name": "reading.svg",
+          "glass": false,
           "fill-specializations": [
             {
               "value": {
-                "solid": "extended-srgb:0.13725,0.16471,0.20392,1.00000"
+                "solid": "extended-srgb:0.89804,0.26275,0.17647,1.00000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "extended-srgb:0.95686,0.96863,0.98431,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ]
-        },
-        {
-          "name": "brace",
-          "image-name": "brace.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:0.47059,0.68235,0.94118,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "extended-srgb:0.43529,0.65882,0.96078,1.00000"
+                "solid": "extended-srgb:1.00000,0.36471,0.27843,1.00000"
               }
             },
             {
@@ -73,17 +43,17 @@
         {
           "name": "yue",
           "image-name": "yue.svg",
-          "glass": true,
+          "glass": false,
           "fill-specializations": [
             {
               "value": {
-                "solid": "extended-srgb:0.13725,0.16471,0.20392,1.00000"
+                "solid": "extended-srgb:0.09412,0.09412,0.10588,1.00000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "extended-srgb:0.95686,0.96863,0.98431,1.00000"
+                "solid": "extended-srgb:0.95686,0.95686,0.96078,1.00000"
               }
             },
             {
@@ -91,80 +61,6 @@
               "value": {
                 "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
               }
-            }
-          ]
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
-      "specular": true,
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "name": "Waves",
-      "layers": [
-        {
-          "name": "wave-front",
-          "image-name": "wave-front.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:0.61176,0.76863,0.95686,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "extended-srgb:0.17647,0.38824,0.72157,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ],
-          "opacity-specializations": [
-            {
-              "appearance": "tinted",
-              "value": 0.45
-            }
-          ]
-        },
-        {
-          "name": "wave-back",
-          "image-name": "wave-back.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "extended-srgb:0.78824,0.86667,0.97255,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "extended-srgb:0.11373,0.24706,0.47059,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ],
-          "opacity-specializations": [
-            {
-              "appearance": "tinted",
-              "value": 0.45
             }
           ]
         }
@@ -173,10 +69,10 @@
         "kind": "none",
         "opacity": 0.5
       },
-      "specular": true,
+      "specular": false,
       "translucency": {
-        "enabled": true,
-        "value": 0.4
+        "enabled": false,
+        "value": 0.5
       }
     }
   ],

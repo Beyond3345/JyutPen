@@ -19,13 +19,13 @@
   .segmented {
     display: inline-flex;
     padding: 2px;
-    border-radius: var(--radius-sm);
+    border-radius: 16px;
     background: var(--surface-2);
     border: 1px solid var(--border);
   }
   label {
-    padding: 4px 12px;
-    border-radius: 5px;
+    padding: 4px 13px;
+    border-radius: 14px;
     color: var(--text-2);
     cursor: pointer;
     white-space: nowrap;
@@ -35,9 +35,8 @@
     color: var(--text);
   }
   label.on {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+    background: var(--accent);
+    color: var(--on-accent);
   }
   label:has(input:focus-visible) {
     outline: 2px solid var(--focus);

@@ -50,5 +50,12 @@
     "resources": { "resources/texbundle/": "texbundle/" },
     "macOS": { "minimumSystemVersion": "13.3" },
     "windows": { "nsis": { "installMode": "currentUser" } }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "PUBLIC KEY: see Signing updates in README.md",
+      "endpoints": ["https://github.com/Beyond3345/JyutPen/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
   }
 }

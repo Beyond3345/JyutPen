@@ -20,7 +20,23 @@ human or agent.
 
 ## [Unreleased]
 
-There are no unreleased changes yet.
+### Changed
+
+- A new icon: 粵 on paper under a short vermilion bar, its reading.
+- The window matches it: paper and ink with one vermilion accent, round
+  buttons, and the bar above the names of the panes and the sections of
+  Settings. Generate PDF is the vermilion button. A corrected reading is shown
+  in vermilion instead of blue.
+
+### Added
+
+- Updates: JyutPen checks GitHub for a newer version, shows it in the header
+  and downloads and installs it when asked, after saving the lesson. Settings
+  → Updates turns the check off. Releases carry signed update archives.
+- Only one copy of JyutPen runs at a time; opening it again brings the
+  window forward.
+- Settings → App icon: three other icons (J, a practice cell, a seal) for the
+  Dock or the taskbar while JyutPen runs.
 
 ## [2.0.1] - 2026-11-17
 

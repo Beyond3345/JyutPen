@@ -406,8 +406,77 @@ async fn export_corrections(
     Ok(Some(dest.display().to_string()))
 }
 
+/// The icon of the running app, one of the marks of src-tauri/icons/marks: in the Dock on
+/// macOS (the bundle keeps mark A, so Finder and Launchpad show A), in the taskbar and
+/// the title bar on Windows. "A" goes back to the bundle's own icon.
+#[tauri::command]
+fn set_app_icon(app: AppHandle, mark: String) -> Result<(), String> {
+    let (dock, square): (&[u8], &[u8]) = match mark.as_str() {
+        "A" => (include_bytes!("../icons/marks/A.png"), include_bytes!("../icons/marks/A-square.png")),
+        "B" => (include_bytes!("../icons/marks/B.png"), include_bytes!("../icons/marks/B-square.png")),
+        "E" => (include_bytes!("../icons/marks/E.png"), include_bytes!("../icons/marks/E-square.png")),
+        "G" => (include_bytes!("../icons/marks/G.png"), include_bytes!("../icons/marks/G-square.png")),
+        _ => return Err(format!("no icon {mark}")),
+    };
+    #[cfg(target_os = "macos")]
+    {
+        let _ = square;
+        let default = mark == "A";
+        app.run_on_main_thread(move || {
+            use objc2::{AllocAnyThread, MainThreadMarker};
+            use objc2_app_kit::{NSApplication, NSImage};
+            let mtm = MainThreadMarker::new().expect("main thread");
+            let image = (!default)
+                .then(|| NSImage::initWithData(NSImage::alloc(), &objc2_foundation::NSData::with_bytes(dock)))
+                .flatten();
+            // SAFETY: on the main thread; None restores the bundle's icon
+            unsafe { NSApplication::sharedApplication(mtm).setApplicationIconImage(image.as_deref()) };
+        })
+        .map_err(err)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = dock;
+        let window = app.get_webview_window("main").ok_or("no window")?;
+        window.set_icon(tauri::image::Image::from_bytes(square).map_err(err)?).map_err(err)
+    }
+}
+
+/// Why this copy of the app cannot replace itself with an update, if it cannot:
+/// macOS runs an app opened from a disk image or from Downloads before it was
+/// moved (App Translocation) from a read-only place.
+#[tauri::command]
+fn update_blocked() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let path = exe.to_string_lossy();
+    (cfg!(target_os = "macos") && (path.contains("/AppTranslocation/") || path.starts_with("/Volumes/")))
+        .then(|| "JyutPen is running from the disk image or from where it was downloaded. Move it to Applications, open it from there and update again.".into())
+}
+
+/// The page of the newest release, in the browser (a fixed address, so the
+/// window needs no permission to open links).
+#[tauri::command]
+fn open_release_page(app: AppHandle) -> Result<(), String> {
+    app.opener()
+        .open_url("https://github.com/Beyond3345/JyutPen/releases/latest", None::<&str>)
+        .map_err(err)
+}
+
 fn main() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // one copy at a time: two would overwrite each other's draft, history and PDF
+    // (the self-test runs beside an open app)
+    if !std::env::args().any(|a| a == "--self-test") {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }));
+    }
+    builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
@@ -420,6 +489,9 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            set_app_icon,
+            update_blocked,
+            open_release_page,
             export_pdf,
             system_font,
             system_font_data,

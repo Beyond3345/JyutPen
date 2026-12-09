@@ -2,8 +2,8 @@
   import { store } from '../lib/lesson.svelte'
   import Icon from './Icon.svelte'
   import IconButton from './IconButton.svelte'
-  import mark from '../../src-tauri/icons/mark-light.png'
-  import markDark from '../../src-tauri/icons/mark-dark.png'
+  import { markUrl } from '../lib/lesson.svelte'
+  import { updater } from '../lib/update.svelte'
 
   const mod = navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+'
   const missing = $derived(store.missing.length)
@@ -11,8 +11,8 @@
 
 <header hidden={store.present}>
   <picture>
-    <source srcset={markDark} media="(prefers-color-scheme: dark)" />
-    <img class="mark" src={mark} alt="" width="30" height="30" />
+    <source srcset={markUrl(store.appIcon, true)} media="(prefers-color-scheme: dark)" />
+    <img class="mark" src={markUrl(store.appIcon, false)} alt="" width="30" height="30" />
   </picture>
   <div class="lesson">
     <input class="title" placeholder="Untitled lesson" aria-label="Title" value={store.lesson.title}
@@ -33,6 +33,11 @@
     <IconButton icon="save-all" label="Save as… ({mod}⇧S)" disabled={!store.ready} onclick={() => store.save(true)} />
   </nav>
 
+  {#if updater.pill}
+    <button class="pill" onclick={() => updater.show()} title="A new version of JyutPen">
+      {updater.stage === 'ready' ? 'Restart to update' : updater.stage === 'downloading' ? 'Downloading update…' : `Update ${updater.update?.version}`}
+    </button>
+  {/if}
   <IconButton icon="settings" label="Settings" onclick={() => (store.settingsOpen = true)} />
   <button class="btn" onclick={() => (store.dialog = true)} title="The corrections of this lesson, and the export for the maintainer">
     <Icon name="list-checks" /> <span class="wide">Corrections</span>
@@ -57,7 +62,6 @@
   }
   .mark {
     flex: none;
-    border-radius: 7px;
   }
   .lesson {
     flex: 1;
@@ -84,8 +88,8 @@
     color: var(--text-3);
   }
   .title {
-    font-size: 16px;
-    font-weight: 600;
+    font-size: 17px;
+    font-weight: 700;
     font-family: var(--font-ui), var(--font-han);
   }
   .byline {
@@ -97,6 +101,22 @@
   }
   .byline input {
     width: 11em;
+  }
+  .pill {
+    height: 24px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--correct-soft);
+    color: var(--correct);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .pill:hover {
+    background: var(--brand);
+    color: var(--on-primary);
   }
   nav {
     display: flex;

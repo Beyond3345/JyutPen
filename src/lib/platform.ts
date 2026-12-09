@@ -16,6 +16,8 @@ export type KV = {
   set(k: string, v: unknown): Promise<void>
   delete(k: string): Promise<boolean>
   entries<T>(): Promise<[string, T][]>
+  /** writes the file now rather than after the autosave delay */
+  save(): Promise<void>
 }
 
 export async function kv(name: string): Promise<KV> {
@@ -29,6 +31,7 @@ export async function kv(name: string): Promise<KV> {
       return Object.keys(localStorage).filter(k => k.startsWith(`${name}:`))
         .map(k => [k.slice(name.length + 1), JSON.parse(localStorage.getItem(k)!)] as [string, T])
     },
+    async save() {},
   }
 }
 
@@ -45,6 +48,11 @@ export const commands = {
     invoke<string | null>('save_lesson', { contents, name, path }),
   exportCorrections: (contents: string, name: string) =>
     invoke<string | null>('export_corrections', { contents, name }),
+  /** the icon of the running app (see set_app_icon in main.rs) */
+  setAppIcon: (mark: string) => (TAURI ? invoke('set_app_icon', { mark }) : Promise.resolve()),
+  /** why this copy cannot replace itself with an update, or null */
+  updateBlocked: () => invoke<string | null>('update_blocked'),
+  openReleasePage: () => (TAURI ? invoke('open_release_page') : Promise.resolve(window.open('https://github.com/Beyond3345/JyutPen/releases/latest'))),
   selfTest: () => (TAURI ? invoke<boolean>('self_test') : Promise.resolve(false)),
   /** jobs: the TeX sources to compile, each with the installed fonts it uses; null when the test failed */
   selfTestDone: (report: string, jobs: { tex: string; fonts: Font[] }[] | null) =>

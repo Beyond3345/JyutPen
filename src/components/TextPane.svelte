@@ -23,7 +23,7 @@
 
 <section aria-label="Lesson text" hidden={store.present}>
   <div class="head">
-    <span class="label">Text</span>
+    <span class="barred">Text</span>
     <span class="hint">One word or sentence per line</span>
   </div>
   <textarea bind:this={area} value={store.lesson.text} {oninput} oncompositionend={changed} onkeyup={follow}
@@ -46,13 +46,6 @@
     height: 44px;
     padding: 12px 16px 0;
   }
-  .label {
-    font-weight: 600;
-    font-size: 12px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-2);
-  }
   .hint {
     min-width: 0;
     overflow: hidden;
@@ -68,6 +61,7 @@
     outline: none;
     padding: 8px 16px 16px;
     background: transparent;
+    caret-color: var(--brand);
     font-family: var(--font-han);
     font-size: 19px;
     line-height: 1.75;

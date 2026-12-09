@@ -3,8 +3,7 @@
 # which the app bundle carries for macOS 26 and later (its light, dark, tinted and clear
 # looks), and exports it for everything else: the .icns of older macOS, the Windows .ico
 # and the PNGs, made by `tauri icon` from the light icon on the 1024 px grid of macOS
-# icons (824 px with a 100 px margin), and the light and dark marks of the window's
-# header. Needs Xcode 26 or later and Icon Composer (on its own or inside Xcode).
+# icons (824 px with a 100 px margin). Needs Xcode 26 or later and Icon Composer (on its own or inside Xcode).
 # The builds take Assets.car as it is: actool's server fails ("failed to run actool",
 # "Bad file descriptor") when Tauri is the program that starts it.
 set -euo pipefail
@@ -27,8 +26,6 @@ xcrun actool $icons/AppIcon.icon --compile "$tmp/car" --output-format human-read
   --output-partial-info-plist "$tmp/car/info.plist" > /dev/null
 cp "$tmp/car/Assets.car" $icons/Assets.car
 export_png Default 824 "$tmp/light.png"
-export_png Default 128 $icons/mark-light.png
-export_png Dark 128 $icons/mark-dark.png
 python3 - "$tmp/light.png" $icons/icon-source.png <<'EOF'
 import sys
 from PIL import Image
@@ -38,4 +35,4 @@ canvas.save(sys.argv[2])
 EOF
 npx tauri icon $icons/icon-source.png -o $icons > /dev/null 2>&1
 rm -rf $icons/android $icons/ios
-echo "icon: $icons/Assets.car, $icons/icon-source.png and the icons made from it, $icons/mark-light.png, $icons/mark-dark.png"
+echo "icon: $icons/Assets.car, $icons/icon-source.png and the icons made from it"

@@ -9,6 +9,7 @@
   import CorrectionsDialog from './components/CorrectionsDialog.svelte'
   import SettingsDialog from './components/SettingsDialog.svelte'
   import Toast from './components/Toast.svelte'
+  import UpdateDialog from './components/UpdateDialog.svelte'
 
   onMount(() => void store.init())
 
@@ -51,6 +52,7 @@
 <CorrectionsDialog />
 <SettingsDialog />
 <Toast />
+<UpdateDialog />
 
 <style>
   .app {

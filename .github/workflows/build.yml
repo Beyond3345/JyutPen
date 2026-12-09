@@ -4,7 +4,9 @@
 # release is published once both have passed. Started by hand, the workflow
 # only builds and keeps the installers as workflow artifacts, unless "release"
 # is ticked: then it releases the version of package.json in the same way,
-# with the Windows installer only if "windows" is ticked too.
+# with the Windows installer only if "windows" is ticked too. A release also
+# carries the signed update archives and latest.json, which the app's updater
+# reads; the secrets TAURI_SIGNING_PRIVATE_KEY and _PASSWORD must be set.
 # The xjyutping packages are checked out next to this repository, as in the
 # workspace; update the two commits below when a new release of them is wanted.
 name: build
@@ -47,6 +49,11 @@ jobs:
             const version = tagged ? context.ref.replace('refs/tags/v', '')
               : JSON.parse(fs.readFileSync('package.json', 'utf8')).version
             const windows = '${{ github.event.inputs.windows }}' !== 'false'
+            // the updater compares this version with the one the app reports
+            for (const f of ['package.json', 'src-tauri/tauri.conf.json']) {
+              const v = JSON.parse(fs.readFileSync(f, 'utf8')).version
+              if (v !== version) throw new Error(`${f} says ${v}, the tag v${version}`)
+            }
             // a release started by hand makes its tag when it is published
             if (!tagged && await github.rest.git.getRef({ owner: context.repo.owner, repo: context.repo.repo,
               ref: `tags/v${version}` }).then(() => true, () => false)) {
@@ -123,6 +130,8 @@ jobs:
         working-directory: JyutPen
       - run: node scripts/vendor.mjs
         working-directory: JyutPen
+      - run: npm test
+        working-directory: JyutPen
       # the bundled engine and TeX files compile the fixture lesson on this system
       - run: scripts/compile-check.sh --engine-only
         shell: bash
@@ -132,10 +141,17 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # signs the update archives (see "Signing updates" in README.md)
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: JyutPen
           releaseId: ${{ needs.release.outputs.id }}
-          args: ${{ runner.os == 'Windows' && '--bundles nsis' || '--target universal-apple-darwin' }}
+          # a release adds the signed update archives and latest.json
+          args: >-
+            ${{ runner.os == 'Windows' && '--bundles nsis' || '--target universal-apple-darwin' }}
+            ${{ needs.release.outputs.id && '--config src-tauri/tauri.release.conf.json' || '' }}
+          updaterJsonPreferNsis: true
           uploadWorkflowArtifacts: true
       # the built app loads Python, reads a sample with corrections and compiles
       # it with the bundled engine, then writes a report (see src-tauri/src/main.rs)
@@ -167,6 +183,19 @@ jobs:
       - uses: actions/github-script@v9
         with:
           script: |
+            // both jobs write latest.json; publish only if it lists every platform built
+            const id = Number('${{ needs.release.outputs.id }}')
+            const repo = { owner: context.repo.owner, repo: context.repo.repo }
+            const { data: assets } = await github.rest.repos.listReleaseAssets({ ...repo, release_id: id })
+            const asset = assets.find(a => a.name === 'latest.json')
+            if (!asset) throw new Error('latest.json is missing')
+            const { data } = await github.rest.repos.getReleaseAsset({ ...repo, asset_id: asset.id,
+              headers: { accept: 'application/octet-stream' } })
+            const platforms = Object.keys(JSON.parse(Buffer.from(data).toString()).platforms)
+            const want = ['darwin-aarch64', 'darwin-x86_64']
+              .concat('${{ github.event.inputs.windows }}' !== 'false' ? ['windows-x86_64'] : [])
+            const missing = want.filter(p => !platforms.includes(p))
+            if (missing.length) throw new Error(`latest.json lacks ${missing}`)
             await github.rest.repos.updateRelease({
               owner: context.repo.owner, repo: context.repo.repo,
               release_id: Number('${{ needs.release.outputs.id }}'), draft: false })

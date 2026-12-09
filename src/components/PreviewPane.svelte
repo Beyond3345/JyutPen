@@ -10,6 +10,7 @@
 <section aria-label="Preview" lang="zh-HK" style:--size="{store.size}px">
   {#if !store.present}
     <div class="toolbar">
+      <span class="barred">Preview</span>
       <span class="grow"></span>
       <IconButton icon="minus" label="Smaller text" onclick={() => store.setSize(store.size - 4)} />
       <IconButton icon="plus" label="Larger text" onclick={() => store.setSize(store.size + 4)} />
@@ -51,7 +52,7 @@
     align-items: center;
     gap: 14px;
     height: 44px;
-    padding: 8px 12px 0 18px;
+    padding: 8px 12px 0 28px;
     flex-wrap: nowrap;
   }
   .grow {
@@ -82,11 +83,25 @@
   .state.error p {
     color: var(--text);
   }
+  /* the character under its reading bar, as in the icon */
   .big {
+    position: relative;
+    padding-top: 18px;
     font-family: var(--font-han);
     font-size: 64px;
     line-height: 1.2;
-    color: var(--text-3);
+    color: var(--text);
+  }
+  .big::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 30px;
+    height: 7px;
+    margin-left: -15px;
+    border-radius: 4px;
+    background: var(--brand);
   }
   :global(.present) .rows {
     padding: 40px 6vw;
