@@ -18,10 +18,17 @@ human or agent.
 
 # Part I: Releases
 
-## [Unreleased]
+## [2.1.0] - 2026-12-09
+
+The first version that updates itself: install it by hand once, and later
+versions are offered in the app.
 
 ### Changed
 
+- Readings from xjyutping-tex and xjyutping-py of 2026-12-09: AA地 "somewhat
+  A" takes its changed tones (熱熱地 jit6 jit2 dei2), 著西裝 zoek3, 上晒堂
+  soeng5, 樂而忘返 faan2, and lazy sounds "all mergers" no longer change 星
+  or 東.
 - A new icon: 粵 on paper under a short vermilion bar, its reading.
 - The window matches it: paper and ink with one vermilion accent, round
   buttons, and the bar above the names of the panes and the sections of
