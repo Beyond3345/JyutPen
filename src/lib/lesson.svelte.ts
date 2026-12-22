@@ -7,6 +7,7 @@ import { python, startPython } from './python'
 import { TAURI, kv, appVersion, commands, askSaveDiscard, askClearHistory, setFullscreen, onLeaveFullscreen, loadFont, systemFont, type KV } from './platform'
 import type { Font, Item, Kind, Lesson, PdfOption, Row } from './types'
 import { initialSpan, localDay, spanKey, widened } from './positions'
+import { History, type Step } from './history'
 import fontList from '../../py/fonts.json'
 import { updater } from './update.svelte'
 
@@ -48,6 +49,9 @@ function blank(prev: Lesson | null): Lesson {
 
 export { groupAt, spanKey } from './positions'
 
+/** what Undo brings back: the text and its corrections, not the title or the settings */
+type Doc = Pick<Lesson, 'text' | 'words' | 'spots' | 'kinds'>
+
 const clampSize = (px: number) => Math.max(16, Math.min(72, px))
 
 class Store {
@@ -73,6 +77,9 @@ class Store {
   installed = $state<Record<string, boolean>>({})
   toast = $state<{ text: string; error: boolean } | null>(null)
   flash = $state<number[]>([])
+  /** Present with the readings hidden, and the characters whose reading was asked for */
+  quiz = $state(false)
+  shown = $state<Record<string, boolean>>({})
 
   /** the rows depend only on the text, the corrections, the fonts and the reading settings, not on the title or the audience */
   rows: Row[] = $derived.by(() => (this.ready ? python.render(this.readingInput()) : []))
@@ -108,6 +115,9 @@ class Store {
   #versions: Record<string, string> = {}
   #toastTimer = 0
   #opener: [number, number] | null = null
+  #history = new History<Doc>()
+  /** the changes to the correction records, one after another */
+  #records: Promise<unknown> = Promise.resolve()
 
   async init() {
     const settings = await kv('settings.json')
@@ -284,7 +294,7 @@ class Store {
   /** writes the draft and the history to disk now (before an update restarts the
    * app); throws if either cannot be written */
   async flush() {
-    await this.#saveDraft()
+    await Promise.all([this.#saveDraft(), this.#records])
     await Promise.all([this.#settings.save(), this.#db.save()])
   }
 
@@ -309,9 +319,16 @@ class Store {
     commands.setAppIcon(mark).catch(e => this.notify(String(e), true))
   }
 
+  /** hides every reading in Present, or shows them all again */
+  setQuiz(on: boolean) {
+    this.quiz = on
+    this.shown = {}
+    this.editor = null
+  }
+
   async setPresent(on: boolean) {
     this.present = on
-    if (!on) this.editor = null
+    if (!on) this.setQuiz(false)
     await setFullscreen(on)
   }
 
@@ -329,23 +346,76 @@ class Store {
     this.editor = null
     const old = this.lesson.text
     const res = python.migrate({ ...($state.snapshot(this.lesson) as Lesson), text: value }, old, beforeCaret)
+    // a change that drops corrections is a step of its own
+    const step = this.#history.push(this.#doc(), res.lost ? undefined : performance.now())
     this.lesson = res.lesson
-    for (const [a, i, b, j] of res.moves) this.#moveRecord(a, i, b, j)
+    for (const [a, i, b, j] of res.moves) this.#moveRecord(step, a, i, b, j)
     if (res.lost) this.notify(`${res.lost} correction(s) no longer apply, as the text they were on was replaced or removed.`, false, true)
     this.changed()
   }
 
+  /** sets or (undefined) deletes a correction record, keeping what it was for the step's Undo */
+  #record(step: Step<Doc>, key: string, value: unknown) {
+    this.#records = this.#records.then(async () => {
+      if (!step.records.has(key)) step.records.set(key, await this.#db.get(key))
+      if (value === undefined) await this.#db.delete(key)
+      else await this.#db.set(key, value)
+    }).catch(e => this.notify(`The record of corrections could not be written: ${e}`, true))
+    return this.#records
+  }
+
   /** the record of a correction follows its character to the line it is on now */
-  async #moveRecord(a: string, i: number, b: string, j: number) {
-    const rec = await this.#db.get<Record<string, unknown>>(`c|${a}|${i}`)
-    if (!rec) return
-    await this.#db.delete(`c|${a}|${i}`)
-    await this.#db.set(`c|${b}|${j}`, { ...rec, line: b, index: j })
+  #moveRecord(step: Step<Doc>, a: string, i: number, b: string, j: number) {
+    this.#records = this.#records.then(async () => {
+      const rec = await this.#db.get<Record<string, unknown>>(`c|${a}|${i}`)
+      if (!rec) return
+      this.#record(step, `c|${a}|${i}`, undefined)
+      this.#record(step, `c|${b}|${j}`, { ...rec, line: b, index: j })
+    })
+  }
+
+  #doc(): Doc {
+    const { text, words, spots, kinds } = this.lesson
+    return $state.snapshot({ text, words, spots, kinds }) as Doc
+  }
+
+  async undo() { await this.#travel(true) }
+
+  async redo() { await this.#travel(false) }
+
+  async #travel(back: boolean) {
+    if (!this.ready) return
+    // the records of the steps are read once their writes are done
+    await this.#records
+    let now: Step<Doc> | undefined
+    const from = this.lesson.text
+    const to = this.#history.step(back, () => (now = { doc: this.#doc(), records: new Map() }))
+    if (!to) return
+    this.editor = null
+    // a notice of what was just done, such as dropped corrections, no longer holds
+    if (this.toast && !this.toast.error) this.notify('')
+    Object.assign(this.lesson, to.doc)
+    for (const [key, value] of to.records) this.#record(now!, key, value)
+    this.changed()
+    if (from !== to.doc.text) this.#showChange(from, to.doc.text)
+  }
+
+  /** puts the caret of the text behind what Undo or Redo changed */
+  async #showChange(from: string, to: string) {
+    const area = document.querySelector<HTMLTextAreaElement>('section[aria-label="Lesson text"] textarea')
+    if (!area || document.activeElement !== area) return
+    let same = 0
+    while (same < from.length && same < to.length && from[from.length - 1 - same] === to[to.length - 1 - same]) same++
+    await tick()
+    area.setSelectionRange(to.length - same, to.length - same)
+    document.querySelector(`.row[data-row="${to.slice(0, to.length - same).split('\n').length - 1}"]`)
+      ?.scrollIntoView({ block: 'nearest', container: 'nearest' })
   }
 
   cycleKind(r: number) {
     const line = this.rows[r].line
     const next = KIND_ORDER[(KIND_ORDER.indexOf(this.lesson.kinds[line]) + 1) % KIND_ORDER.length]
+    this.#history.push(this.#doc())
     if (next) this.lesson.kinds[line] = next
     else delete this.lesson.kinds[line]
     this.changed()
@@ -411,16 +481,17 @@ class Store {
     // kept for its position in this line, so the same word elsewhere is not touched
     const key = spanKey(row, span)
     const reset = syls === null || same
+    const step = this.#history.push(this.#doc())
     const marks = (this.lesson.spots[row.line] ??= {})
     span.forEach((p, k) => {
       const it = row.items[p]
       // under a lesson-wide word correction of an older lesson, keep every syllable
       if (reset || (syls![k] === it.a && it.src !== 'word')) {
         delete marks[String(p)]
-        this.#db.delete(`c|${row.line}|${p}`)
+        this.#record(step, `c|${row.line}|${p}`, undefined)
       } else {
         marks[String(p)] = syls![k]
-        this.#db.set(`c|${row.line}|${p}`, { kind: 'char', char: it.c, line: row.line, index: p,
+        this.#record(step, `c|${row.line}|${p}`, { kind: 'char', char: it.c, line: row.line, index: p,
           auto: it.a, corrected: syls![k], type: it.type, ...(span.length > 1 ? { word: key } : {}),
           time, ...this.#versions })
       }
@@ -429,7 +500,7 @@ class Store {
     // Reset also drops the lesson-wide word correction of an older lesson
     if (reset && span.length > 1 && key in this.lesson.words) {
       delete this.lesson.words[key]
-      this.#db.delete(`w|${key}`)
+      this.#record(step, `w|${key}`, undefined)
     }
     this.closeEditor()
     this.changed()
@@ -444,18 +515,20 @@ class Store {
   // --- the corrections dialog -------------------------------------------------------
 
   async resetWord(key: string) {
+    const step = this.#history.push(this.#doc())
     delete this.lesson.words[key]
-    await this.#db.delete(`w|${key}`)
     this.changed()
+    await this.#record(step, `w|${key}`, undefined)
   }
 
   async resetSpot(line: string, i: string) {
     const marks = this.lesson.spots[line]
     if (!marks) return
+    const step = this.#history.push(this.#doc())
     delete marks[i]
     if (!Object.keys(marks).length) delete this.lesson.spots[line]
-    await this.#db.delete(`c|${line}|${i}`)
     this.changed()
+    await this.#record(step, `c|${line}|${i}`, undefined)
   }
 
   recordCount = async () => (await this.#db.entries()).length
@@ -478,6 +551,8 @@ class Store {
   async clearCorrections() {
     const records = await this.#db.entries()
     if (!records.length || !(await askClearHistory(records.length))) return
+    await this.#records
+    this.#history.forgetRecords()
     for (const [key] of records) await this.#db.delete(key)
     this.notify(`Cleared ${records.length} recorded corrections from this computer.`)
   }
@@ -569,6 +644,7 @@ class Store {
 
   #replace(next: Lesson, path: string | null) {
     this.lesson = next
+    this.#history.clear()
     this.path = path
     this.dirty = false
     this.editor = null

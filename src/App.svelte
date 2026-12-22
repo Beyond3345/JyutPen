@@ -33,10 +33,18 @@
       if (store.editor) store.closeEditor()
       else if (store.present) store.setPresent(false)
     }
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+    const key = e.key.toLowerCase()
+    if ((e.metaKey || e.ctrlKey) && key === 's') {
       e.preventDefault()
       store.save(e.shiftKey)
     }
+    // a one-line field keeps its own undo; the lesson text and its corrections have this one
+    if ((e.metaKey || e.ctrlKey) && (key === 'z' || key === 'y') && !(e.target instanceof HTMLInputElement)) {
+      e.preventDefault()
+      if (key === 'y' || e.shiftKey) store.redo()
+      else store.undo()
+    }
+    if (store.present && key === 'h' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) store.setQuiz(!store.quiz)
   }
 </script>
 

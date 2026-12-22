@@ -40,6 +40,8 @@
     : it.type === 'm' ? 'One of several readings; check it' : undefined)
 
   function open(e: Event, p: number) {
+    // hiding the readings, a click shows or hides the one of its character
+    if (store.quiz) return void (store.shown[`${r}:${p}`] = !store.shown[`${r}:${p}`])
     store.openEditor(r, p, e.currentTarget as Element)
   }
 </script>
@@ -51,7 +53,7 @@
 {#snippet char(p: number)}{@const it = row.items[p]}<span class="char" role="button" tabindex="-1"
   data-row={r} data-i={p} class:missing={!it.r} class:word={!!it.r && it.src === 'word'}
   class:spot={!!it.r && it.src === 'spot'} class:guess={!!it.r && it.src === 'auto' && it.type === 'm'}
-  class:replaced={!!it.printedIn} class:noglyph={!!it.nofont && !it.printedIn} title={about(it)}
+  class:hide={store.quiz && !store.shown[`${r}:${p}`]} class:replaced={!!it.printedIn} class:noglyph={!!it.nofont && !it.printedIn} title={about(it)}
   onclick={e => open(e, p)} onkeydown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e, p) } }}
   ><ruby>{it.c}<rt>{@render reading(it.r)}</rt></ruby></span>{/snippet}
 
@@ -130,6 +132,11 @@
     letter-spacing: 0.01em;
     color: var(--text-2);
     user-select: none;
+    transition: opacity 0.15s ease-out, visibility 0.15s;
+  }
+  .char.hide rt {
+    visibility: hidden;
+    opacity: 0;
   }
   .tone {
     width: 0.59em;

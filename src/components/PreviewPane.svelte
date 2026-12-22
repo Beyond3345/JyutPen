@@ -57,7 +57,11 @@
       <IconButton icon="presentation" label="Present (Esc to leave)" onclick={() => store.setPresent(true)} />
     </div>
   {:else}
-    <div class="leave"><IconButton icon="x" label="Leave Present (Esc)" onclick={() => store.setPresent(false)} /></div>
+    <div class="leave">
+      <IconButton icon={store.quiz ? 'eye' : 'eye-off'} label={store.quiz ? 'Show all readings (H)' : 'Hide the readings (H)'}
+        onclick={() => store.setQuiz(!store.quiz)} />
+      <IconButton icon="x" label="Leave Present (Esc)" onclick={() => store.setPresent(false)} />
+    </div>
   {/if}
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -105,6 +109,8 @@
     top: 8px;
     right: 20px;
     z-index: 5;
+    display: flex;
+    gap: 8px;
   }
   .leave :global(.btn) {
     width: 44px;

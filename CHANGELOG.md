@@ -20,6 +20,13 @@ human or agent.
 
 ## [Unreleased]
 
+### Added
+
+- Undo and redo (Cmd or Ctrl+Z, with Shift to redo) of the text and its
+  corrections.
+- In Present, the eye button or H hides the readings; a click on a character
+  shows its own.
+
 ### Fixed
 
 - The name of the exported corrections carries the local date, not the UTC one.

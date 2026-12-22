@@ -90,7 +90,9 @@ a word in the whole lesson; when such a lesson is opened, each of those
 corrections is kept at every place where it applied, so the lesson reads as
 before and each place can then be changed or reset on its own. Saving the reading xjyutping gave removes the correction,
 and so does Reset. Corrections (n) lists the corrections of the lesson, each
-with its own Reset.
+with its own Reset. Cmd+Z (Ctrl+Z on Windows) takes back the last change of
+the text or of its corrections, and Shift with it (or Ctrl+Y) makes the change
+again.
 
 ### Characters, words and sentences
 
@@ -211,7 +213,9 @@ Applications (or any folder you can write to), not run from the disk image.
 
 The minus and plus buttons change the size of the annotated text, and Present shows only the
 annotated text on the whole screen, without the input and the marks. Esc,
-or the × in the corner, leaves it.
+or the × in the corner, leaves it. The eye beside it, or H, hides the
+readings for a quiz: click a character to show its reading, and press H again
+to show them all.
 
 ### Sending corrections to the maintainer
 
