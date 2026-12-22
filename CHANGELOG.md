@@ -27,6 +27,11 @@ human or agent.
 - A damaged settings or corrections file is replaced by the copy made at the
   last start, and kept as `.damaged`.
 - The window has a content security policy.
+- On macOS 14 and later, the app no longer stops working while its window is
+  hidden (minimised, covered or behind the lock screen). WebKit suspended the
+  page, so a start in the background did not finish until the window was seen.
+- The self-test notes each step in its report and ends after 4 minutes with
+  the last one, instead of waiting forever.
 - Corrections stay with their characters when a line is split, joined or
   pasted over together with others, and those on replaced text are reported.
   Before, they were dropped without a word.
@@ -512,7 +517,11 @@ a built app accepts `--self-test <report file>`. The window then loads
 Pyodide, reads a sample lesson with a word and a spot correction, and the Rust
 side compiles it exactly as Generate PDF does, but without the save dialog,
 writes the readings, timings and result to the file and quits with 0 on
-success. The release workflow runs it after each build. On this Mac the
+success. Until then the file lists the steps reached, and after 4 minutes the
+app quits with 2, so the last step says what it waited for. macOS suspends the
+page of a window nobody sees after about 10 s, which hung the test on a locked
+screen until `backgroundThrottling` was set to `disabled` in
+`tauri.conf.json`. The release workflow runs it after each build. On this Mac the
 universal app reported Python loaded in 1.2 s, the corrected readings (銀行
 *ngan4 haang4* inside the sentence, 𠮶 *go2*) and a PDF, in 5.4 s in all.
 

@@ -54,6 +54,7 @@ export const commands = {
   updateBlocked: () => invoke<string | null>('update_blocked'),
   openReleasePage: () => (TAURI ? invoke('open_release_page') : Promise.resolve(window.open('https://github.com/Beyond3345/JyutPen/releases/latest'))),
   selfTest: () => (TAURI ? invoke<boolean>('self_test') : Promise.resolve(false)),
+  selfTestStep: (step: string) => invoke('self_test_step', { step }),
   /** jobs: the TeX sources to compile, each with the installed fonts it uses; null when the test failed */
   selfTestDone: (report: string, jobs: { tex: string; fonts: Font[] }[] | null) =>
     invoke('self_test_done', { report, jobs: jobs?.map(j => ({ tex: j.tex, fonts: j.fonts.map(fontRef) })) ?? null }),

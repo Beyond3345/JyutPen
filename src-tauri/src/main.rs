@@ -4,7 +4,7 @@
 // Prevents an additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::{collections::BTreeSet, fs, io::{Read, Write}, path::{Path, PathBuf}, process::Command};
+use std::{collections::BTreeSet, fs, io::{Read, Write}, path::{Path, PathBuf}, process::Command, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use tauri::{async_runtime::Mutex, AppHandle, Manager, State, WebviewWindow};
@@ -333,6 +333,21 @@ fn self_test() -> bool {
     self_test_report().is_some()
 }
 
+/// The self-test ends with a report after this long, whatever it waits for (the
+/// release workflow stops it after 5 minutes, without one).
+const SELF_TEST_LIMIT: Duration = Duration::from_secs(240);
+
+/// Notes in the report file how far the self-test has come. The last step stays
+/// there when the app hangs or is stopped; a finished report replaces the steps.
+#[tauri::command]
+fn self_test_step(step: String) {
+    if let Some(path) = self_test_report() {
+        if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(file, "step: {step}");
+        }
+    }
+}
+
 /// A TeX source of the self-test, with the installed fonts it uses.
 #[derive(Deserialize)]
 struct SelfTestJob {
@@ -358,6 +373,7 @@ async fn self_test_done(
         ok &= fits;
     }
     for job in jobs.unwrap_or_default() {
+        self_test_step("compile".into());
         let files: Vec<String> = job.fonts.iter().map(|f| f.file.clone()).collect();
         match compile(&app, job.tex, &job.fonts).await {
             Ok((pdf, missing, _)) => {
@@ -559,6 +575,15 @@ fn main() {
                     guard_store(&data.join(name));
                 }
             }
+            if let Some(path) = self_test_report() {
+                let _ = fs::remove_file(path);
+                self_test_step("the app started, the window did not answer yet".into());
+                std::thread::spawn(|| {
+                    std::thread::sleep(SELF_TEST_LIMIT);
+                    self_test_step(format!("none for the rest of {} s\nself-test FAILED", SELF_TEST_LIMIT.as_secs()));
+                    std::process::exit(2);
+                });
+            }
             // a copy of an installed font left by a compile the app did not finish
             if let Ok(cache) = app.path().app_cache_dir() {
                 remove_fonts(&cache.join("job"));
@@ -576,6 +601,7 @@ fn main() {
             save_lesson,
             export_corrections,
             self_test,
+            self_test_step,
             self_test_done
         ])
         .run(tauri::generate_context!())

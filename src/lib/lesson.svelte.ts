@@ -158,6 +158,8 @@ class Store {
     if (this.appIcon !== 'A') commands.setAppIcon(this.appIcon).catch(() => {})
     onLeaveFullscreen(() => { if (this.present) this.setPresent(false) })
     const testing = await commands.selfTest()
+    const step = (s: string) => { if (testing) void commands.selfTestStep(s) }
+    step('settings read, Python loads')
     updater.init(this.#settings, testing)
     const start = performance.now()
     try {
@@ -173,6 +175,7 @@ class Store {
       this.lesson = python.localize($state.snapshot(this.lesson) as Lesson)
       this.#saveDraft()
     }
+    step('Python loaded, looking for installed fonts')
     await this.checkInstalled()
     this.ready = true
     this.#warnNotInstalled()
@@ -193,6 +196,7 @@ class Store {
     const sample: Lesson = { ...blank(null), title: 'self-test', toneChart: true, text: '銀行\n佢𠮶度好多人。\n我哋去銀行。',
       words: { 銀行: 'ngan4 haang4' }, spots: { '佢𠮶度好多人。': { 1: 'go2' } } }
     const v = this.#versions
+    void commands.selfTestStep('fonts load in the window')
     const bundled = FONTS.filter(f => !f.system)
     const loaded = await Promise.all(bundled.map(f => loadFont(f)))
     const report = [`app ${v.app}, xjyutping-py ${v.xjyutping_py}, xjyutping-tex ${v.xjyutping_tex}`,
@@ -207,6 +211,7 @@ class Store {
     report.push(`installed fonts: ${mine.map((f, k) => `${f.name} (${shown[k] ? 'shown' : 'NOT shown'} in the window)`).join(', ') || 'none'}`)
     if (shown.some(ok => !ok)) return void commands.selfTestDone([...report, 'failed: an installed font'].join('\n'), null)
     // the preview scrolls a lesson longer than the window (shown, not saved to the draft)
+    void commands.selfTestStep('fonts loaded, the panes scroll')
     this.lesson.text = Array.from({ length: 80 }, (_, k) => `銀行${k}`).join('\n')
     await tick()
     await new Promise(r => setTimeout(r, 300))
