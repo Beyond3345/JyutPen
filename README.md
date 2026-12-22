@@ -80,11 +80,12 @@ xjyutping's reading: 地下 corrected inside 地下樂團 does not change 地下
 standing alone.
 
 - Clicking any character of a word, shown with a thin line under it, opens
-  the word. The buttons ◀ + and + ▶ add the neighbouring characters, so that
-  several characters can be corrected together.
+  the word. The two Add buttons, with arrows to the left and right, add the
+  neighbouring characters, so that several characters can be corrected
+  together.
 - Clicking a character that stands alone opens that character.
 
-Corrected characters are shown in blue. Lessons saved before 2.0.0 corrected
+Corrected characters are shown in vermilion. Lessons saved before 2.0.0 corrected
 a word in the whole lesson; when such a lesson is opened, each of those
 corrections is kept at every place where it applied, so the lesson reads as
 before and each place can then be changed or reset on its own. Saving the reading xjyutping gave removes the correction,
@@ -208,7 +209,7 @@ Applications (or any folder you can write to), not run from the disk image.
 
 ### Presenting in class
 
-A− and A+ change the size of the annotated text, and Present shows only the
+The minus and plus buttons change the size of the annotated text, and Present shows only the
 annotated text on the whole screen, without the input and the marks. Esc,
 or the × in the corner, leaves it.
 
@@ -393,7 +394,8 @@ Chinese font is copied to compile.
   rendering, as in CI)
 - `npm run check` checks the types of the interface with svelte-check, which
   also runs before every build
-- `cargo test` in `src-tauri` tests the file name and log helpers
+- `cargo test` in `src-tauri` tests the Rust helpers: file names, logs,
+  writing and recovering files, and font names
 - `JyutPen --self-test <file>` runs a built app, loads every bundled
   font in its window, checks that the window fits its screen and that the
   preview scrolls, reads a sample lesson with corrections, compiles it (and

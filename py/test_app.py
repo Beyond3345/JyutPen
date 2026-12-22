@@ -456,3 +456,10 @@ def test_migrate_uses_the_caret_among_equal_characters():
     # a caret away from the edit (undo) changes nothing that is certain
     assert edit('去行人', '去街行人', '', {'1': 'hang4'}) == ({'2': 'hang4'}, 0)
     assert edit('去街行人', '', '去行人', {'2': 'hang4'}) == ({'1': 'hang4'}, 0)
+
+
+def test_versions_and_a_file_that_is_no_object():
+    # xjyutping_tex comes from versions.json, which only the built py.zip holds
+    assert json.loads(app.versions())['xjyutping_py']
+    with pytest.raises(ValueError, match='not a lesson'):
+        app.clean('[1]')

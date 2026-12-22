@@ -6,6 +6,7 @@ import { tick } from 'svelte'
 import { python, startPython } from './python'
 import { TAURI, kv, appVersion, commands, askSaveDiscard, askClearHistory, setFullscreen, onLeaveFullscreen, loadFont, systemFont, type KV } from './platform'
 import type { Font, Item, Kind, Lesson, PdfOption, Row } from './types'
+import { initialSpan, localDay, spanKey, widened } from './positions'
 import fontList from '../../py/fonts.json'
 import { updater } from './update.svelte'
 
@@ -24,43 +25,6 @@ const defaultFont = (kind: Font['kind']) => FONTS.find(f => f.kind === kind && f
 export const notInstalled = (f: Font) => `${f.name} is not installed on this computer. It is a commercial font `
   + `(${f.vendor}) that the app may not include, so you must buy and install it yourself, then choose it again in Settings.`
 const KIND_ORDER: (Kind | undefined)[] = [undefined, 'char', 'word', 'sentence']
-
-// --- positions within a row ---------------------------------------------------
-
-export const contiguous = (ps: number[]) => ps.every((p, k) => k === 0 || p === ps[k - 1] + 1)
-
-/** the positions of the word correction that covers this item */
-export const occurrence = (it: Item) => Array.from({ length: [...it.key!].length }, (_, k) => it.at! + k)
-
-/** positions drawn as one group: a word correction's occurrence or a dictionary word */
-export function groupAt(row: Row, i: number): number[] | null {
-  const it = row.items[i]
-  if (it.src === 'word' && it.key && it.at === i) return occurrence(it)
-  const seg = it.seg !== null ? row.segs[it.seg] : null
-  return seg && seg.length > 1 && seg[0] === i && contiguous(seg) ? seg : null
-}
-
-/** the word around a position, or the position alone */
-function unitAt(row: Row, p: number) {
-  const it = row.items[p]
-  const seg = it.seg !== null ? row.segs[it.seg] : null
-  return seg && seg.length > 1 && contiguous(seg) ? seg : [p]
-}
-
-/** what a click on a character corrects: its word, the whole Word row, or itself */
-function initialSpan(row: Row, i: number) {
-  const it = row.items[i]
-  if (it.src === 'word' && it.key && it.at !== null) return occurrence(it)
-  const unit = unitAt(row, i)
-  if (unit.length > 1) return unit
-  if (row.kind === 'word') {
-    const cjk = row.items.flatMap((x, p) => (x.cjk ? [p] : []))
-    if (cjk.length > 1 && contiguous(cjk)) return cjk
-  }
-  return [i]
-}
-
-export const spanKey = (row: Row, span: number[]) => span.map(p => row.items[p].c).join('')
 
 // --- state ------------------------------------------------------------------
 
@@ -81,6 +45,8 @@ function blank(prev: Lesson | null): Lesson {
     separatePages: prev?.separatePages ?? false, chineseFont: prev?.chineseFont ?? defaultFont('chinese'),
     jyutpingFont: prev?.jyutpingFont ?? defaultFont('jyutping'), script: prev?.script ?? 'auto', lazy: prev?.lazy ?? 'off', text: '', words: {}, spots: {}, kinds: {} }
 }
+
+export { groupAt, spanKey } from './positions'
 
 const clampSize = (px: number) => Math.max(16, Math.min(72, px))
 
@@ -404,18 +370,13 @@ class Store {
   /** whether the editor's span can take the neighbouring character on one side */
   canWiden(side: -1 | 1) {
     const e = this.editor
-    if (!e) return false
-    const row = this.rows[e.r]
-    const p = side < 0 ? e.span[0] - 1 : e.span[e.span.length - 1] + 1
-    return p >= 0 && p < row.items.length && row.items[p].cjk
+    return !!e && widened(this.rows[e.r], e.span, side) !== null
   }
 
   widen(side: -1 | 1) {
     const e = this.editor
-    if (!e || !this.canWiden(side)) return
-    const row = this.rows[e.r]
-    const unit = unitAt(row, side < 0 ? e.span[0] - 1 : e.span[e.span.length - 1] + 1)
-    e.span = side < 0 ? [...unit, ...e.span] : [...e.span, ...unit]
+    const span = e && widened(this.rows[e.r], e.span, side)
+    if (span) e.span = span
   }
 
   hasCorrection(r: number, span: number[]) {
@@ -501,7 +462,7 @@ class Store {
 
   async exportCorrections() {
     const records = await this.#db.entries<Record<string, unknown>>()
-    const day = new Date().toISOString().slice(0, 10)
+    const day = localDay(new Date())
     const contents = JSON.stringify({ exported: new Date().toISOString(), ...this.#versions,
       records: records.map(([, v]) => v) }, null, 1)
     try {

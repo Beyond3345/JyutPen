@@ -1,10 +1,11 @@
 """Rebuilds tex/tl2024/, the TeX Live 2024 files the app's template needs.
 
 The fixture lesson, with the tone chart, is compiled for the three audiences
-and once with each other font by Tectonic against the official TeX Live 2024 bundle (fetched by range
+and once with each other font by
+Tectonic against the official TeX Live 2024 bundle (fetched by range
 requests, so only the files used are downloaded), and the files Tectonic
-cached are copied into one flat folder. scripts/vendor.mjs adds xjyutping.sty, its data and the fonts. Run it
-after any change to the template in py/app.py, then run scripts/compile-check.sh:
+cached are copied into one flat folder. scripts/vendor.mjs adds xjyutping.sty,
+its data and the fonts. Run it after any change to the template in py/app.py, then run scripts/compile-check.sh:
 
     PYTHONPATH=../xjyutping-py/src:py python3 scripts/harvest_bundle.py
 
@@ -48,7 +49,7 @@ def main():
         fonts = [f['file'] for f in app.FONTS.values() if not f.get('texlive') and not f.get('system')]
         for f in ['xjyutping.sty', 'xjyutping-chars.def', 'xjyutping-words.def', 'xjyutping-simp.def'] + fonts:
             shutil.copy(RES / f, job / f)
-        # the three audiences, then each other font, as scripts/compile-check.sh
+        # the three audiences, then each other font
         jobs = [{'audience': a} for a in ('en', 'zh', 'yue')] + [
             {'audience': 'en', f"{f['kind']}Font": f['id']} for f in app.FONTS.values() if not f.get('default') and not f.get('system')]
         for n, settings in enumerate(jobs):

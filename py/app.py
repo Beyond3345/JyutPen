@@ -3,9 +3,9 @@
 The UI passes a lesson as JSON and gets JSON back (render, candidates, check,
 clean, migrate) or the LaTeX source of the vocabulary list (make_tex).
 Corrections are applied on top of xjyutping's segmentation and never change
-it: a word correction replaces the readings of every occurrence of the word
-that starts and ends on segment boundaries, and a spot correction replaces the
-reading of one lone character in one line.
+it: a spot correction replaces the reading at one place of one line. Lessons
+saved before 2.0.0 hold word corrections, which covered every occurrence of the
+word on segment boundaries; localize and clean turn them into spots.
 """
 import bisect
 import datetime

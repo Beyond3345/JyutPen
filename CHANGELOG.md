@@ -22,6 +22,9 @@ human or agent.
 
 ### Fixed
 
+- The name of the exported corrections carries the local date, not the UTC one.
+- The licences in Settings cover every Rust crate compiled into the app and the
+  libraries inside Tectonic.
 - A PDF that was saved is no longer reported as failed when no program on the
   computer can open it.
 - A damaged settings or corrections file is replaced by the copy made at the
@@ -365,11 +368,11 @@ This repository holds the teaching tool, and the table below lists its files.
 | --- | --- |
 | `src/App.svelte`, `src/components/`, `src/lib/`, `src/app.css` | The interface in Svelte 5: the layout, the parts of the window, the state and the design tokens (Section 7). |
 | `py/app.py` | The bridge to xjyutping-py: readings with corrections, sorting, candidates, checks and the LaTeX source (Sections 2.2 and 2.3). |
-| `py/test_app.py` | The tests of `app.py` (51 tests). |
+| `py/test_app.py` | The tests of `app.py`. |
 | `py/fonts.json`, `py/glyphs/` | The fonts the teacher chooses from, pinned by sha256, and the code points of each, made by `scripts/glyphs.py` (Section 9.3). |
 | `tex/fonts/` | The fonts' copyright lines and licence texts, shipped in the app. |
 | `src-tauri/src/main.rs` | The Rust commands: compile with Tectonic, open and save lessons, export corrections and the self-test (Section 2.7). |
-| `src-tauri/icons/icon-source.png` | The source of every app icon (Section 6.4). |
+| `src-tauri/icons/icon-source.png` | The light icon at 1024 pixels, which `scripts/icon.sh` exports from `AppIcon.icon` and makes the other sizes from. |
 | `src-tauri/tauri.conf.json`, `capabilities/default.json` | The app, its bundle (sidecar, resources) and what the window may call. |
 | `scripts/vendor.mjs` | Assembles the generated parts before every build (Section 2.6). |
 | `scripts/harvest_bundle.py` | Rebuilds `tex/tl2024/` from the template (Section 2.5). |
@@ -410,7 +413,7 @@ Python or TeX.
 ### 1.2 Answers to the questions asked
 
 - macOS and Windows, with a universal macOS app (Apple Silicon and Intel), unsigned, with the Windows installer built by GitHub Actions.
-- A word correction stays for the whole lesson, including in later sentences, while a character standing alone that is corrected keeps the standard reading elsewhere. All word corrections also go into a local database that can be sent to the maintainer, as an exported file.
+- A word correction stays for the whole lesson, including in later sentences, while a character standing alone that is corrected keeps the standard reading elsewhere. All word corrections also go into a local database that can be sent to the maintainer, as an exported file. (Since 2.0.0 a correction applies to the place where it is made, Section 2.2.)
 - Continuous entry, one entry per line, with the PDF separating characters, words and sentences automatically and adjustably.
 - The PDF only (no `.tex`), and lessons saved and reopened as files.
 - Three columns (characters with rubies, Jyutping, blank), one column per page, the font I.Ming as in `test/main.tex`, with Noto Serif CJK HK as fallback for the characters I.Ming lacks.
@@ -437,12 +440,14 @@ The lesson is one JSON object,
 ```
 
 Each line is segmented once by a plain `Jyutping()`, and the corrections are
-applied on top, a spot before a word before the automatic reading. A word
+applied on top, a spot before a word before the automatic reading. Since 2.0.0
+the app saves every correction as a spot, at one place of one line, also inside
+a word; `words` is read only from older lessons, whose word corrections are
+turned into spots at the places they covered. A word
 correction replaces the readings of every occurrence of its text that starts
 and ends on segment boundaries, so it reaches later sentences wherever
 xjyutping reads those characters as whole segments, and it never cuts a
-dictionary word (行街 does not apply inside 步行|街). A spot applies to a
-character that is not inside a word of two or more characters, including a
+dictionary word (行街 does not apply inside 步行|街). A spot also reaches a
 character with no data.
 
 We did not use `set_jyutping` for word corrections, although it is the
@@ -460,7 +465,7 @@ deletes its record.
 
 ### 2.3 The LaTeX source
 
-`make_tex` checks every syllable against `^[a-z]+[1-6]$`, which also keeps
+`make_tex` checks every syllable against `^[a-z]+[1-6]\Z`, which also keeps
 TeX code out of the readings, and refuses a lesson with a character that has
 no reading. It escapes the title, author, date, entries and the plain-Jyutping
 column in one pass. The template was written from scratch with the look of the
@@ -582,8 +587,8 @@ universal app reported Python loaded in 1.2 s, the corrected readings (銀行
 - The Windows installer is checked only by the self-test of the workflow
   and must still be tried by hand on a Windows computer without TeX or Python,
   including a user name with non-ASCII characters.
-- A sentence whose row is taller than a page cannot break across pages
-  (`longtable` rows do not split), so it moves to the next page whole.
+- A character or word entry taller than a page cannot break (`longtable` rows
+  do not split); the app reports it. Long sentences go on over pages.
 - The app is not signed, so macOS and Windows ask once before opening it.
 - Characters that no bundled Chinese font contains print as a blank; they
   are marked before generating and listed after it. Latin letters have no
@@ -607,7 +612,9 @@ scripts/compile-check.sh
 cd src-tauri && cargo test
 ```
 
-The first runs the 44 tests of `app.py`, the second compiles the fixture for
+`npm test` runs the tests of the TypeScript modules.
+
+The first runs the tests of `app.py`, the second compiles the fixture for
 the three audiences and once with each other font with the bundled engine
 from an empty cache without network and renders the pages to
 `.downloads/check/`. The third tests the Rust helpers.
@@ -662,7 +669,8 @@ so does the self-test of the built app.
 
 ### 6.4 The icon
 
-`src-tauri/icons/icon-source.png` was made once from the attached image with
+This was the icon of 1.x; `scripts/icon.sh` now makes `icon-source.png` from
+`AppIcon.icon`. The first `icon-source.png` was made from the attached image with
 PIL. The paper texture was whitened (grey levels above 200 set to white, the
 ink kept), the ink cropped to its bounding box with a margin, and the
 character centred at 78% of a white tile of 824 pixels with corners of 185

@@ -2,7 +2,8 @@
 # Compiles the fixture lesson for the three audiences with the bundled Tectonic and
 # texbundle, from an empty cache (and without network where sandbox-exec exists),
 # then once more with each other font of py/fonts.json (whose missing characters
-# come from the other Chinese fonts), and fails on a TeX error, a missing log,
+# come from the other Chinese fonts), once with the PDF options the other way round
+# and once with lazy sounds, and fails on a TeX error, a missing log,
 # a syllable count mismatch, a character that no font prints or text that runs off
 # the page (the last sentence of the fixture is longer than one).
 #   scripts/compile-check.sh                 also renders PNGs with gs for a visual check
@@ -22,11 +23,12 @@ native() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1
 NET=()
 if command -v sandbox-exec >/dev/null; then NET=(sandbox-exec -p '(version 1)(allow default)(deny network*)'); fi
 
-# jobs: the three audiences with the default fonts, then a job per other font
+# jobs: the three audiences with the default fonts, a job per other font, then the other settings
 JOBS=$("$PYTHON" -c "
 import json
 fonts = json.load(open('py/fonts.json', encoding='utf8'))
-print(' '.join(['en', 'zh', 'yue'] + [f['kind'] + 'Font=' + f['id'] for f in fonts if not f.get('default') and not f.get('system')]))" | tr -d '\r')
+print(' '.join(['en', 'zh', 'yue'] + [f['kind'] + 'Font=' + f['id'] for f in fonts if not f.get('default') and not f.get('system')]
+    + ['evenSpacing=off,fancy=off,separatePages=on', 'lazy=all']))" | tr -d '\r')
 
 status=0
 for audience in $JOBS; do
@@ -37,8 +39,9 @@ import app
 lesson = json.load(open('tests/fixture-lesson.json', encoding='utf8'))
 job = sys.argv[1]
 if '=' in job:
-    key, font = job.split('=')
-    lesson[key] = font
+    for pair in job.split(','):
+        key, value = pair.split('=')
+        lesson[key] = {'on': True, 'off': False}.get(value, value)
 else:
     lesson['audience'] = job
 open(sys.argv[2], 'w', encoding='utf8').write(app.make_tex(json.dumps(lesson)))
