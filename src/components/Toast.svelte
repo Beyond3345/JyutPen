@@ -1,11 +1,17 @@
 <script lang="ts">
   import { store } from '../lib/lesson.svelte'
   import Icon from './Icon.svelte'
+  import { updater } from '../lib/update.svelte'
+
+  // a modal dialog makes the rest of the window inert, so each one holds a copy of
+  // this and the notice shows in whichever is in front
+  let { dialog = '' }: { dialog?: '' | 'update' | 'settings' | 'corrections' } = $props()
+  const front = $derived(updater.open ? 'update' : store.settingsOpen ? 'settings' : store.dialog ? 'corrections' : '')
 </script>
 
 <!-- the live region always exists, so that screen readers announce what appears in it -->
 <div class="region" role="status" aria-live="polite">
-  {#if store.toast}
+  {#if store.toast && front === dialog}
     <div class="toast" class:error={store.toast.error} role={store.toast.error ? 'alert' : undefined}>
       {#if store.toast.error}<Icon name="triangle-alert" />{/if}
       <span>{store.toast.text}</span>

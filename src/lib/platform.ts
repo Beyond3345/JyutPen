@@ -135,3 +135,6 @@ export async function systemFont(font: Font) {
   if (!TAURI) return null
   return invoke<{ path: string; ranges: [number, number][] } | null>('system_font', { postscript: font.postscript, hint: font.hint })
 }
+
+/** a key that only drives an input method; WebKit reports the Enter that commits one as key code 229 */
+export const composing = (e: KeyboardEvent) => e.isComposing || e.keyCode === 229

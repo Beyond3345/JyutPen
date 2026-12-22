@@ -2,6 +2,7 @@
   import { store } from '../lib/lesson.svelte'
   import { TAURI } from '../lib/platform'
   import Icon from './Icon.svelte'
+  import Toast from './Toast.svelte'
 
   let dlg: HTMLDialogElement | undefined = $state()
   let records = $state(0)
@@ -64,6 +65,7 @@
       Export all corrections ({records})…
     </button>
   </footer>
+  <Toast dialog="corrections" />
 </dialog>
 
 <style>

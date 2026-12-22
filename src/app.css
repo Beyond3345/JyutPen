@@ -30,13 +30,14 @@
      small text (4.5:1 on paper). It marks what the teacher has to look at:
      a corrected reading and a missing one. */
   --brand: #e5432d;
-  --correct: #c8371f;
+  --correct: #b0301a;
   --correct-soft: rgb(229 67 45 / 0.1);
   --guess: #b45309;
   --warn-text: #b45309;
-  --missing: #c8371f;
+  --missing: #b0301a;
   --missing-soft: rgb(229 67 45 / 0.1);
 
+  --selection: rgb(229 67 45 / 0.28);
   --focus: #18181b;
   --shadow: 0 1px 2px rgb(24 24 27 / 0.05), 0 12px 32px rgb(24 24 27 / 0.12);
   --radius: 12px;
@@ -59,8 +60,8 @@
     --border-strong: #3d3d43;
     --text: #f4f4f5;
     --text-2: #b6b6bc;
-    --text-3: #8c8c93;
-    --track-off: #62626b;
+    --text-3: #929299;
+    --track-off: #6e6e77;
 
     --accent: #f4f4f5;
     --accent-hover: #d6d6da;
@@ -78,6 +79,7 @@
     --missing: #ff6b57;
     --missing-soft: rgb(255 93 71 / 0.14);
 
+    --selection: rgb(255 93 71 / 0.45);
     --focus: #f4f4f5;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px rgb(0 0 0 / 0.55);
   }
@@ -125,7 +127,7 @@ textarea {
 }
 
 ::selection {
-  background: var(--correct-soft);
+  background: var(--selection);
 }
 
 /* a label under the short vermilion bar of the icon, as a reading sits above a character */
@@ -221,6 +223,25 @@ textarea {
 .badge.alert {
   background: var(--text);
   color: var(--surface);
+}
+
+/* touch screens: a touch area of at least 44 px around the small controls, drawn as before */
+@media (pointer: coarse) {
+  .btn,
+  .pill,
+  .tag,
+  .chip {
+    position: relative;
+  }
+
+  .btn::after,
+  .pill::after,
+  .tag::after,
+  .chip::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
 }
 
 .visually-hidden {

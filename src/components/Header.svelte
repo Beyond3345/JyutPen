@@ -127,7 +127,7 @@
     cursor: pointer;
   }
   .pill:hover {
-    background: var(--brand);
+    background: var(--primary);
     color: var(--on-primary);
   }
   nav {

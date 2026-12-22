@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { store, fontById } from './lib/lesson.svelte'
-  import { setWindowTitle, useFont } from './lib/platform'
+  import { composing, setWindowTitle, useFont } from './lib/platform'
   import Header from './components/Header.svelte'
   import TextPane from './components/TextPane.svelte'
   import PreviewPane from './components/PreviewPane.svelte'
@@ -28,6 +28,7 @@
   $effect(() => void useFont('--jyutping-font', fontById(store.lesson.jyutpingFont)))
 
   function onkeydown(e: KeyboardEvent) {
+    if (composing(e)) return
     if (e.key === 'Escape') {
       if (store.editor) store.closeEditor()
       else if (store.present) store.setPresent(false)

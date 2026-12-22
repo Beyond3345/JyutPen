@@ -287,7 +287,7 @@ def candidates(lesson_json, row, i):
 
 def check(s, lazy='off'):
     """A typed syllable; with lazy sounds on, their forms (o5 for ngo5) are known too."""
-    s = s.strip().lower()
+    s = unicodedata.normalize('NFKC', s).strip().lower()  # full-width letters of a Chinese input method
     return json.dumps({'value': s, 'valid': bool(SYL.match(s)), 'known': s in _known_syllables(LAZY.get(lazy, False))})
 
 

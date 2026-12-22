@@ -3,6 +3,7 @@
   import { updater as u } from '../lib/update.svelte'
   import { appVersion, commands } from '../lib/platform'
   import Icon from './Icon.svelte'
+  import Toast from './Toast.svelte'
 
   let dlg: HTMLDialogElement | undefined = $state()
   let current = $state('')
@@ -72,6 +73,7 @@
       <button class="btn" onclick={() => (u.open = false)}>Close</button>
     {/if}
   </footer>
+  <Toast dialog="update" />
 </dialog>
 
 <style>

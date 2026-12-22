@@ -2,6 +2,7 @@
   import { store, FONTS, APP_ICONS, markUrl } from '../lib/lesson.svelte'
   import type { Audience, Lazy, PdfOption, Script } from '../lib/types'
   import Icon from './Icon.svelte'
+  import Toast from './Toast.svelte'
   import Segmented from './Segmented.svelte'
   import Switch from './Switch.svelte'
   import { updater } from '../lib/update.svelte'
@@ -151,6 +152,7 @@
     <button class="btn" onclick={openLicences}>Licences</button>
     {#if licenceError}<p class="error" role="alert">{licenceError}</p>{/if}
   </footer>
+  <Toast dialog="settings" />
 </dialog>
 
 <style>
@@ -174,6 +176,10 @@
     align-items: center;
     justify-content: space-between;
     padding: 14px 14px 8px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
   }
   h2 {
     margin: 0;

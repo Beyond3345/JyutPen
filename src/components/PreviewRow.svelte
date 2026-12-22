@@ -92,6 +92,12 @@
       background: var(--correct-soft);
     }
   }
+  /* without movement the mark stays for as long as the row is flagged */
+  @media (prefers-reduced-motion: reduce) {
+    .row.flash {
+      background: var(--correct-soft);
+    }
+  }
   .text {
     flex: 1;
     min-width: 0;

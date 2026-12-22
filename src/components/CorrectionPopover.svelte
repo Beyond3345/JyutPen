@@ -1,5 +1,6 @@
 <script lang="ts">
   import { store, spanKey } from '../lib/lesson.svelte'
+  import { composing } from '../lib/platform'
   import { python } from '../lib/python'
   import Icon from './Icon.svelte'
 
@@ -80,7 +81,7 @@
           <span class="han">{row.items[p].c}</span>
           <input bind:this={inputs[k]} value={e.vals[p] ?? row.items[p].r ?? ''} spellcheck="false"
             aria-label="Jyutping of {row.items[p].c}" oninput={ev => (e.vals[p] = ev.currentTarget.value)}
-            onfocus={() => (e.active = p)} onkeydown={ev => { if (ev.key === 'Enter') save() }} />
+            onfocus={() => (e.active = p)} onkeydown={ev => { if (ev.key === 'Enter' && !composing(ev)) save() }} />
         </label>
       {/each}
     </div>
@@ -166,7 +167,7 @@
     width: 6em;
     height: 30px;
     padding: 0 6px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--track-off);
     border-radius: var(--radius-sm);
     background: var(--surface-2);
     font-family: var(--font-mono);
@@ -193,7 +194,7 @@
     gap: 5px;
     height: 26px;
     padding: 0 9px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--track-off);
     border-radius: 13px;
     background: transparent;
     font-family: var(--font-mono);
@@ -201,7 +202,7 @@
     cursor: pointer;
   }
   .chip:hover {
-    border-color: var(--border-strong);
+    border-color: var(--text-3);
     background: var(--hover);
   }
   .chip.given {

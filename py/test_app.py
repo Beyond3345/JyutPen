@@ -130,6 +130,7 @@ def test_candidates_and_check():
     assert c['given'] == ['go2'] and '兡' not in c['all']
     assert json.loads(app.check(' HONG4')) == {'value': 'hong4', 'valid': True, 'known': True}
     assert not json.loads(app.check('xyz9'))['valid']
+    assert json.loads(app.check('ｈｏｕ２\u3000'))['value'] == 'hou2'
     assert json.loads(app.check('zzz1')) == {'value': 'zzz1', 'valid': True, 'known': False}
 
 
