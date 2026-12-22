@@ -4,7 +4,7 @@
 // Prevents an additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::{collections::BTreeSet, fs, path::{Path, PathBuf}, process::Command};
+use std::{collections::BTreeSet, fs, io::{Read, Write}, path::{Path, PathBuf}, process::Command};
 
 use serde::{Deserialize, Serialize};
 use tauri::{async_runtime::Mutex, AppHandle, Manager, State, WebviewWindow};
@@ -44,6 +44,40 @@ fn with_ext(mut path: PathBuf, ext: &str) -> PathBuf {
         path.set_file_name(name);
     }
     path
+}
+
+/// Writes a file whole or not at all: beside it first, then renamed over it, so a
+/// crash or a full disk leaves the old file as it was.
+fn write_file(dest: &Path, contents: &str) -> std::io::Result<()> {
+    // through a link, the file it points to is replaced and not the link
+    let dest = fs::canonicalize(dest).unwrap_or_else(|_| dest.to_path_buf());
+    let part = dest.with_file_name(format!(".jyutpen-{}.part", std::process::id()));
+    let written = (|| {
+        let mut file = fs::File::create(&part)?;
+        file.write_all(contents.as_bytes())?;
+        if let Ok(old) = fs::metadata(&dest) {
+            file.set_permissions(old.permissions())?;
+        }
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&part, &dest)
+    })();
+    if written.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    written
+}
+
+/// The largest lesson file that is read; a long lesson has some 100 kB.
+const MAX_LESSON: u64 = 16 << 20;
+
+fn read_lesson(path: &Path) -> Result<String, String> {
+    let mut text = String::new();
+    fs::File::open(path).map_err(err)?.take(MAX_LESSON + 1).read_to_string(&mut text).map_err(err)?;
+    if text.len() as u64 > MAX_LESSON {
+        return Err("it is too large to be a lesson".into());
+    }
+    Ok(text)
 }
 
 /// Whether the log reports something taller than its page (a table row cannot break).
@@ -240,6 +274,7 @@ async fn run_tectonic(app: &AppHandle, cache: &Path, job: &Path, tex: String) ->
 #[tauri::command]
 async fn export_pdf(
     app: AppHandle,
+    window: WebviewWindow,
     lock: State<'_, ExportLock>,
     tex: String,
     name: String,
@@ -250,6 +285,7 @@ async fn export_pdf(
     let Some(dest) = app
         .dialog()
         .file()
+        .set_parent(&window)
         .add_filter("PDF", &["pdf"])
         .set_file_name(file_name(&name, "pdf"))
         .blocking_save_file()
@@ -354,17 +390,18 @@ fn fits_screen(window: &WebviewWindow) -> (bool, String) {
 }
 
 #[tauri::command]
-async fn open_lesson(app: AppHandle) -> Result<Option<(String, String)>, String> {
+async fn open_lesson(app: AppHandle, window: WebviewWindow) -> Result<Option<(String, String)>, String> {
     let Some(path) = app
         .dialog()
         .file()
+        .set_parent(&window)
         .add_filter("Lesson", &["jyutlesson"])
         .blocking_pick_file()
     else {
         return Ok(None);
     };
     let path = path.into_path().map_err(err)?;
-    let text = fs::read_to_string(&path).map_err(err)?;
+    let text = read_lesson(&path)?;
     Ok(Some((path.display().to_string(), text)))
 }
 
@@ -373,6 +410,7 @@ async fn open_lesson(app: AppHandle) -> Result<Option<(String, String)>, String>
 #[tauri::command]
 async fn save_lesson(
     app: AppHandle,
+    window: WebviewWindow,
     contents: String,
     name: String,
     path: Option<String>,
@@ -383,6 +421,7 @@ async fn save_lesson(
         None => match app
             .dialog()
             .file()
+            .set_parent(&window)
             .add_filter("Lesson", &["jyutlesson"])
             .set_file_name(file_name(&name, "jyutlesson"))
             .blocking_save_file()
@@ -391,19 +430,21 @@ async fn save_lesson(
             None => return Ok(None),
         },
     };
-    fs::write(&dest, contents).map_err(err)?;
+    write_file(&dest, &contents).map_err(err)?;
     Ok(Some(dest.display().to_string()))
 }
 
 #[tauri::command]
 async fn export_corrections(
     app: AppHandle,
+    window: WebviewWindow,
     contents: String,
     name: String,
 ) -> Result<Option<String>, String> {
     let Some(dest) = app
         .dialog()
         .file()
+        .set_parent(&window)
         .add_filter("JSON", &["json"])
         .set_file_name(file_name(name.trim_end_matches(".json"), "json"))
         .blocking_save_file()
@@ -411,7 +452,7 @@ async fn export_corrections(
         return Ok(None);
     };
     let dest = with_ext(dest.into_path().map_err(err)?, "json");
-    fs::write(&dest, contents).map_err(err)?;
+    write_file(&dest, &contents).map_err(err)?;
     let _ = app.opener().reveal_item_in_dir(&dest);
     Ok(Some(dest.display().to_string()))
 }
@@ -530,6 +571,24 @@ mod tests {
         assert_eq!(missing_chars(log), BTreeSet::from(["𢯎".to_string()]));
         assert!(is_cut("Overfull \\vbox (350.0pt too high) has occurred while \\output is active []"));
         assert!(!is_cut("Overfull \\hbox (3.0pt too wide) in paragraph"));
+    }
+
+    #[test]
+    fn files_are_replaced_whole() {
+        let dir = std::env::temp_dir().join(format!("jyutpen-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("第一課.jyutlesson");
+        write_file(&file, "one").unwrap();
+        write_file(&file, "two").unwrap();
+        assert_eq!(read_lesson(&file).unwrap(), "two");
+        // a failed write (here onto a folder) leaves nothing behind
+        let folder = dir.join("folder");
+        fs::create_dir(&folder).unwrap();
+        assert!(write_file(&folder, "x").is_err());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+        fs::File::create(&file).unwrap().set_len(MAX_LESSON + 1).unwrap();
+        assert!(read_lesson(&file).is_err());
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

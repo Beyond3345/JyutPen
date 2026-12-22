@@ -21,7 +21,7 @@ from pathlib import Path
 import xjyutping
 from xjyutping import Jyutping
 
-SYL = re.compile(r'^[a-z]+[1-6]$')
+SYL = re.compile(r'[a-z]+[1-6]\Z')  # not $, which lets a newline follow
 SENTENCE_PUNCT = set('，。！？；：…,.!?;:')
 PARENS = re.compile(r'（[^）]*）|\([^)]*\)')
 INVISIBLE = dict.fromkeys(map(ord, '\u200b\u200c\u200d\ufeff\r'), None)
@@ -311,7 +311,7 @@ FORMAT = 2
 def clean(lesson_json):
     """A lesson read from a file, keeping only well-formed corrections; {'newer':
     True} for a format this version does not know, of which Save would lose parts."""
-    lesson = json.loads(lesson_json)
+    lesson = json.loads(lesson_json.removeprefix('\ufeff'))
     if not isinstance(lesson, dict):
         raise ValueError('not a lesson')
     if isinstance(lesson.get('format'), (int, float)) and lesson['format'] > FORMAT:

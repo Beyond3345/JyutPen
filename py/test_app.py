@@ -262,6 +262,12 @@ def test_lazy_readings_are_known():
     assert known('ngo5', 'on') and not known('zzz1', 'all')
 
 
+def test_clean_takes_a_byte_order_mark_and_no_newline_in_a_syllable():
+    file = json.dumps(lesson('好', spots={'好': {'0': 'hou2\n'}}))
+    got = json.loads(app.clean('\ufeff' + file))
+    assert got['lesson']['text'] == '好' and got['lesson']['spots'] == {} and got['dropped'] == ['好 (0)']
+
+
 def test_clean_survives_malformed_parts():
     raw = lesson('x', words=['a'], spots={'行': None, '好': {'²': 'hou2', '02': 'hou3'}}, kinds='odd')
     got = json.loads(app.clean(json.dumps(raw)))['lesson']
