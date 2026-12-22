@@ -154,9 +154,50 @@ Both can also be done on the website: on the release's page, choose Edit,
 drop the installer onto the assets area, edit the notes, then choose Update
 release.
 
+## 7. Offer it as an update
+
+The installed copies of JyutPen read `latest.json` of the newest release. A
+release made for macOS only has no entry for Windows there, so on Windows
+"Check now" says that there is no update for the computer yet. The entry
+needs the installer's signature, made with the private key of
+[Signing updates](../README.md#signing-updates) in the README. The key need
+not be on the Windows computer: do this step in Terminal on the Mac that has
+it, in `JyutPen` after `npm ci`.
+
+Download the installer from the release, so that the signed file is the one
+that users get, and sign it (the command asks for the key's password):
+
+```bash
+V=2.0.0
+gh release download v$V --repo Beyond3345/JyutPen --dir update -p '*-setup.exe' -p latest.json
+npx tauri signer sign -f ~/.tauri/jyutpen.key --app-version $V update/JyutPen_${V}_x64-setup.exe
+```
+
+Then add the entry and put `latest.json` back:
+
+```bash
+python3 - $V <<'EOF'
+import json, sys
+version, file = sys.argv[1], 'update/latest.json'
+exe = f'JyutPen_{version}_x64-setup.exe'
+latest = json.load(open(file, encoding='utf8'))
+assert latest['version'].lstrip('v') == version, latest['version']
+latest['platforms']['windows-x86_64'] = {
+    'signature': open(f'update/{exe}.sig').read().strip(),
+    'url': f'https://github.com/Beyond3345/JyutPen/releases/download/v{version}/{exe}',
+}
+json.dump(latest, open(file, 'w', encoding='utf8'), ensure_ascii=False, indent=2)
+EOF
+gh release upload v$V update/latest.json --clobber --repo Beyond3345/JyutPen
+rm -r update
+```
+
+Check it on Windows with an older version of JyutPen installed: Settings,
+"Check now" offers the new version, and it downloads and installs.
+
 ## Without a Windows computer
 
 GitHub can build the installer instead. Under Actions, build, choose "Run
 workflow" on the release's tag, with "release" unticked and "windows"
 ticked. When the run has passed, its artifacts hold the installer, which is
-uploaded as in step 6.
+uploaded as in step 6 and offered as an update as in step 7.

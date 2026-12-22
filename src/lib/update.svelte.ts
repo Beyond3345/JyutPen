@@ -6,7 +6,7 @@
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { TAURI, commands, type KV } from './platform'
-import { HOUR, due, offered, type Last } from './update-timing'
+import { HOUR, checkError, due, offered, type Last } from './update-timing'
 
 export type Stage = 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'failed' | 'blocked'
 
@@ -74,7 +74,7 @@ class Updater {
       } else this.stage = manual ? 'latest' : 'idle'
     } catch (e) {
       this.#remember(false)            // a failure is never taken for "no update"
-      if (manual) this.#fail(`Could not reach the update server. ${e}`)
+      if (manual) this.#fail(checkError(e))
       else if (this.stage === 'checking') this.stage = 'idle'
     }
   }
