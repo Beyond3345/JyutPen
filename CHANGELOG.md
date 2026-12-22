@@ -22,6 +22,11 @@ human or agent.
 
 ### Fixed
 
+- A PDF that was saved is no longer reported as failed when no program on the
+  computer can open it.
+- A damaged settings or corrections file is replaced by the copy made at the
+  last start, and kept as `.damaged`.
+- The window has a content security policy.
 - Corrections stay with their characters when a line is split, joined or
   pasted over together with others, and those on replaced text are reported.
   Before, they were dropped without a word.

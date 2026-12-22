@@ -68,6 +68,25 @@ fn write_file(dest: &Path, contents: &str) -> std::io::Result<()> {
     written
 }
 
+/// The store plugin writes its files in place and reads a damaged one as empty.
+/// So each start keeps a copy of a whole file, and puts it back in place of one
+/// that is not JSON (kept as .damaged).
+// ponytail: what was stored after the last start is lost with the file; write
+// the stores through write_file if that matters
+fn guard_store(path: &Path) {
+    let whole = |p: &Path| {
+        fs::read_to_string(p).ok().filter(|t| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(t).is_ok())
+    };
+    let backup = path.with_extension("json.bak");
+    if let Some(text) = whole(path) {
+        let _ = write_file(&backup, &text);
+    } else if path.exists() && fs::rename(path, path.with_extension("json.damaged")).is_ok() {
+        if let Some(text) = whole(&backup) {
+            let _ = write_file(path, &text);
+        }
+    }
+}
+
 /// The largest lesson file that is read; a long lesson has some 100 kB.
 const MAX_LESSON: u64 = 16 << 20;
 
@@ -295,7 +314,8 @@ async fn export_pdf(
     let dest = with_ext(dest.into_path().map_err(err)?, "pdf");
     fs::copy(&pdf, &dest).map_err(err)?;
     let shown = dest.display().to_string();
-    app.opener().open_path(shown.clone(), None::<&str>).map_err(err)?;
+    // the PDF is saved, whether or not this computer has a program that opens it
+    let _ = app.opener().open_path(shown.clone(), None::<&str>);
     Ok(Exported { path: Some(shown), missing, cut })
 }
 
@@ -532,8 +552,14 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .manage(ExportLock::default())
-        // a copy of an installed font left by a compile the app did not finish
         .setup(|app| {
+            // before the window reads them; not beside an open app, which may be writing them
+            if let (Ok(data), None) = (app.path().app_data_dir(), self_test_report()) {
+                for name in ["settings.json", "corrections.json"] {
+                    guard_store(&data.join(name));
+                }
+            }
+            // a copy of an installed font left by a compile the app did not finish
             if let Ok(cache) = app.path().app_cache_dir() {
                 remove_fonts(&cache.join("job"));
             }
@@ -588,6 +614,22 @@ mod tests {
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
         fs::File::create(&file).unwrap().set_len(MAX_LESSON + 1).unwrap();
         assert!(read_lesson(&file).is_err());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn damaged_store_comes_back() {
+        let dir = std::env::temp_dir().join(format!("jyutpen-store-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("settings.json");
+        guard_store(&file);
+        assert!(!file.exists());
+        fs::write(&file, r#"{"a":1}"#).unwrap();
+        guard_store(&file);
+        fs::write(&file, r#"{"a":"#).unwrap();
+        guard_store(&file);
+        assert_eq!(fs::read_to_string(&file).unwrap(), r#"{"a":1}"#);
+        assert_eq!(fs::read_to_string(dir.join("settings.json.damaged")).unwrap(), r#"{"a":"#);
         fs::remove_dir_all(&dir).unwrap();
     }
 
