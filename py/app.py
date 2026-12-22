@@ -156,6 +156,13 @@ def _scripts(lines, script):
     return out[:len(lines)]
 
 
+@functools.lru_cache(maxsize=4096)
+def _analyse(line, script, lazy):
+    """The readings and segments of a line, kept so that a keystroke reads only
+    the line it changed; do not modify them."""
+    return _j.annotate(line, lazy=lazy, script=script), _j.segment(line, lazy=lazy, script=script)
+
+
 def _read_line(line, words, spots, script='traditional', lazy=False):
     """Per code point of one line: the automatic reading and its segment, then
     the word and spot corrections of the lesson (spot > word > automatic).  A
@@ -163,8 +170,7 @@ def _read_line(line, words, spots, script='traditional', lazy=False):
     saves every correction as spots since 2.0.0, so that a word corrected in
     one place keeps its reading elsewhere.  'words' are the lesson-wide word
     corrections of lessons saved before that."""
-    ann = _j.annotate(line, lazy=lazy, script=script)
-    segs = _j.segment(line, lazy=lazy, script=script)
+    ann, segs = _analyse(line, script, lazy)
     positions = [i for i, (_, r) in enumerate(ann) if r is not None]
     seg_pos, seg_of, k = [], {}, 0
     for n, s in enumerate(segs):
@@ -231,6 +237,7 @@ def _rows(lesson):
     is not printed, so it lacks nothing."""
     words, spots, kinds = lesson.get('words', {}), lesson.get('spots', {}), lesson.get('kinds', {})
     fonts = _fonts(lesson)
+    lacking = functools.cache(lambda ch, jyutping=False: _lacking(ch, fonts, jyutping))
     reading = _reading(lesson)
     lines = _lines(lesson.get('text', ''))
     rows, seen = [], set()
@@ -241,8 +248,8 @@ def _rows(lesson):
         kind = kinds.get(line, auto) if has_cjk else None
         for it in items:
             # the tables also write the line's other characters in the Jyutping column
-            lack = has_cjk and (_lacking(it['c'], fonts) or kind != 'sentence' and not it['cjk']
-                                and _lacking(JYUTPING_PUNCT.get(it['c'], it['c'])[0], fonts, True))
+            lack = has_cjk and (lacking(it['c']) or kind != 'sentence' and not it['cjk']
+                                and lacking(JYUTPING_PUNCT.get(it['c'], it['c'])[0], True))
             it['nofont'], it['printedIn'] = lack or (None, None)
         rows.append({'line': line, 'items': items, 'segs': seg_pos, 'cjk': has_cjk,
                      'auto': auto, 'kind': kind, 'duplicate': has_cjk and line in seen})
@@ -347,19 +354,30 @@ def clean(lesson_json):
     return json.dumps({'lesson': _localize(lesson), 'dropped': dropped}, ensure_ascii=False)
 
 
-def migrate(lesson_json, old_text):
+def migrate(lesson_json, old_text, before_caret=None):
     """Carry the spots and kinds of edited lines over to the new text. An edit
     replaces one stretch of the text, over any number of lines: the characters
     before and after it keep their corrections, on whatever line they are now,
     and those of the characters it replaced are dropped (counted in 'lost'). A
     line removed whole keeps its entry until the lesson is saved, so that it
-    has its corrections again when it is pasted elsewhere or undone."""
+    has its corrections again when it is pasted elsewhere or undone.
+    before_caret, the new text up to the caret, tells which of several equal
+    characters was typed or deleted (行 before or after the 行 of 行人)."""
     lesson = json.loads(lesson_json)
     old, new = _lines(old_text), _lines(lesson.get('text', ''))
     a, b = '\n'.join(old), '\n'.join(new)
     pre = len(os.path.commonprefix([a, b]))
-    suf = len(os.path.commonprefix([a[pre:][::-1], b[pre:][::-1]]))
+    suf = len(os.path.commonprefix([a[::-1], b[::-1]]))
     starts = list(itertools.accumulate((len(line) + 1 for line in new), initial=0))
+    shorter = min(len(a), len(b))
+    if pre + suf > shorter:
+        # the edit fits at several places: the one that ends at the caret, else the last
+        if before_caret is not None:
+            head = _lines(before_caret + '|')   # the mark keeps the spaces before the caret
+            k = len(head) - 1
+            caret = starts[k] + min(len(head[k]) - 1, len(new[k]))
+            pre = max(shorter - suf, min(caret - (len(b) - shorter), pre))
+        suf = shorter - pre
     before, gone = set(old), set(old) - set(new)
 
     def place(p):

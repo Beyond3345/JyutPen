@@ -33,6 +33,12 @@
     ? `Not in ${fontById(it.nofont).name}, so it is printed in ${fontById(it.printedIn).name}`
     : `${fontById(it.nofont).name} has no glyph for this character and no other font replaces it, so it prints as a blank`
 
+  // what the colours and underlines say, in words
+  const about = (it: Item) => lacks(it) ?? (store.present || !it.cjk ? undefined
+    : !it.r ? 'No reading yet'
+    : it.src === 'word' || it.src === 'spot' ? 'Corrected reading'
+    : it.type === 'm' ? 'One of several readings; check it' : undefined)
+
   function open(e: Event, p: number) {
     store.openEditor(r, p, e.currentTarget as Element)
   }
@@ -42,10 +48,10 @@
 {#snippet reading(syl: string | null)}{#if syl && store.fancyPreview && /^[a-z]+[1-6]$/.test(syl)}{@const tone = syl.slice(-1)}{syl.slice(0, -1)}<svg
   class="tone" viewBox="0 0 59 70" aria-hidden="true"><line x1="11" x2="51" y1={pitchY(CONTOUR[tone][0])}
   y2={pitchY(CONTOUR[tone][1])} /></svg><span class="number" class:high={tone < '3'}>{tone}</span>{:else}{syl ?? '?'}{/if}{/snippet}
-{#snippet char(p: number)}{@const it = row.items[p]}<span class="char" role="button" tabindex="0"
+{#snippet char(p: number)}{@const it = row.items[p]}<span class="char" role="button" tabindex="-1"
   data-row={r} data-i={p} class:missing={!it.r} class:word={!!it.r && it.src === 'word'}
   class:spot={!!it.r && it.src === 'spot'} class:guess={!!it.r && it.src === 'auto' && it.type === 'm'}
-  class:replaced={!!it.printedIn} class:noglyph={!!it.nofont && !it.printedIn} title={lacks(it)}
+  class:replaced={!!it.printedIn} class:noglyph={!!it.nofont && !it.printedIn} title={about(it)}
   onclick={e => open(e, p)} onkeydown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e, p) } }}
   ><ruby>{it.c}<rt>{@render reading(it.r)}</rt></ruby></span>{/snippet}
 
@@ -56,7 +62,7 @@
     {#if row.cjk}
       <div class="meta">
         {#if row.duplicate}<span class="dup">printed once</span>{/if}
-        <button class="tag" class:chosen={!!store.lesson.kinds[row.line]} onclick={() => store.cycleKind(r)}
+        <button class="tag" tabindex="-1" class:chosen={!!store.lesson.kinds[row.line]} onclick={() => store.cycleKind(r)}
           title="The section of the PDF; click to change (automatic, Character, Word, Sentence)">
           {KIND_LABEL[row.kind!]}
         </button>

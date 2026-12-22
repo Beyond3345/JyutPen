@@ -14,14 +14,18 @@
   const key = $derived(e && row ? spanKey(row, e.span) : '')
   const cand = $derived(e ? python.candidates(store.readingInput(), e.r, e.active) : null)
 
-  // placed under the character, or above it when there is no room below
-  $effect(() => {
+  // placed under the character, or above it when there is no room below, and
+  // within the window when the character is scrolled out of it
+  function place() {
     if (!pop || !e) return
-    void [e.span.length, e.active, e.note, cand]
-    const a = e.anchor
+    const a = e.anchor.getBoundingClientRect()
     const w = pop.offsetWidth, h = pop.offsetHeight
     left = Math.max(8, Math.min(a.left, innerWidth - w - 8))
-    top = a.bottom + 6 + h > innerHeight ? Math.max(8, a.top - h - 6) : a.bottom + 6
+    top = Math.max(8, Math.min(a.bottom + 6 + h > innerHeight ? a.top - h - 6 : a.bottom + 6, innerHeight - h - 8))
+  }
+  $effect(() => {
+    void [e?.span.length, e?.active, e?.note, cand]
+    place()
   })
 
   // the field of the clicked character takes the focus when the editor opens
@@ -42,17 +46,26 @@
 
   const save = () => store.saveEditor(inputs.slice(0, e?.span.length ?? 0).map(i => i.value))
 
+  // Tab stays among the fields and buttons, also where the system's Tab skips buttons
+  function onkeydown(ev: KeyboardEvent) {
+    if (ev.key !== 'Tab' || !pop) return
+    ev.preventDefault()
+    const all = [...pop.querySelectorAll<HTMLElement>('input, button:not(:disabled)')]
+    const k = all.indexOf(document.activeElement as HTMLElement)
+    all.at(ev.shiftKey ? Math.max(k, 0) - 1 : (k + 1) % all.length)?.focus()
+  }
+
   function onmousedown(ev: MouseEvent) {
     const t = ev.target as Element
     if (e && pop && !pop.contains(t) && !t.closest('.char')) store.closeEditor(false)
   }
 </script>
 
-<svelte:window {onmousedown} />
+<svelte:window {onmousedown} onresize={place} onscrollcapture={place} />
 
 {#if e && row}
   <div class="pop" bind:this={pop} style:left="{left}px" style:top="{top}px" role="dialog"
-    aria-label="Correct the reading">
+    aria-label="Correct the reading" tabindex="-1" {onkeydown}>
     <p class="scope">
       {#if word}
         Changes <strong>{key}</strong> here only
@@ -111,6 +124,7 @@
     border-radius: 16px;
     background: var(--surface);
     box-shadow: var(--shadow);
+    outline: none;
   }
   .scope {
     margin: 0 0 12px;

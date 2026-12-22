@@ -21,8 +21,9 @@ export const python = {
   localize: (lesson: Lesson): Lesson => JSON.parse(py.localize(json(lesson))),
   /** newer: the file has a format this version does not know */
   clean: (text: string): { newer: true } | { newer?: false; lesson: Lesson; dropped: string[] } => JSON.parse(py.clean(text)),
-  migrate: (lesson: Lesson, oldText: string): { lesson: Lesson; lost: number; moves: [string, number, string, number][] } =>
-    JSON.parse(py.migrate(json(lesson), oldText)),
+  /** beforeCaret: the new text up to the caret */
+  migrate: (lesson: Lesson, oldText: string, beforeCaret?: string): { lesson: Lesson; lost: number; moves: [string, number, string, number][] } =>
+    JSON.parse(py.migrate(json(lesson), oldText, beforeCaret)),
   makeTex: (lesson: Lesson): string => py.make_tex(json(lesson)),
   versions: (): Record<string, string> => JSON.parse(py.versions()),
   // before Python has started there is nowhere to put them; init() gives them again once it has

@@ -45,6 +45,19 @@ human or agent.
   window leaves full screen by the system's own button.
 - A lesson file with a byte-order mark opens; one with a line break in a
   reading loses that correction, and a file over 16 MB is refused.
+- A correction stays on its character when the same character is typed or
+  deleted beside it (行人 to 行行人).
+- The correction editor moves with its character when the preview scrolls or the
+  window changes size.
+- Later on a downloaded update hides its button for a day, as before the
+  download; Check now in Settings brings it back.
+- If the dictionary does not load, Try again starts the window again. What is
+  typed while it loads, or after it failed, is kept.
+- Keyboard and screen reader: the preview is one stop for Tab, and the arrow
+  keys, Home and End move among its characters; Tab stays in the correction
+  editor until it closes; the text has a focus ring; corrected, guessed and
+  missing readings say so in words.
+- Long lessons react faster: a keystroke reads only the line it changed.
 
 ## [2.1.0] - 2026-12-09
 

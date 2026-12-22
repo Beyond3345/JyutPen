@@ -439,3 +439,19 @@ def test_reading_settings():
     assert readings(rows('你我講', lazy='odd')[0]) == ['nei5', 'ngo5', 'gong2']
     got = json.loads(app.clean(json.dumps(lesson('x', script='hanzi'))))['lesson']
     assert (got['script'], got['lazy']) == ('auto', 'off')
+
+
+def test_migrate_uses_the_caret_among_equal_characters():
+    def edit(old, before, after, spots):
+        new = before.lstrip() + after
+        got = json.loads(app.migrate(json.dumps(lesson(before + after, spots={old: spots})), old, before))
+        return got['lesson']['spots'].get(new), got['lost']
+    hang = {'0': 'hang4'}
+    assert edit('行人', '行', '行人', hang) == ({'1': 'hang4'}, 0)          # typed before it
+    assert edit('行人', '行行', '人', hang) == ({'0': 'hang4'}, 0)          # and after it
+    assert edit('行行人', '', '行人', {'1': 'hang4'}) == ({'0': 'hang4'}, 0)  # the first deleted
+    assert edit('行行人', '行', '人', hang) == ({'0': 'hang4'}, 0)          # the second deleted
+    assert edit('行人', '  行', '行人', hang) == ({'1': 'hang4'}, 0)        # spaces kept aside
+    # a caret away from the edit (undo) changes nothing that is certain
+    assert edit('去行人', '去街行人', '', {'1': 'hang4'}) == ({'2': 'hang4'}, 0)
+    assert edit('去街行人', '', '去行人', {'2': 'hang4'}) == ({'1': 'hang4'}, 0)

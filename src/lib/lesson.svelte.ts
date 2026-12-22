@@ -71,7 +71,7 @@ export type Editor = {
   asked: string[] // syllables xjyutping does not know that the next Save accepts
   vals: Record<number, string> // what was typed, kept when the editor redraws
   note: string
-  anchor: DOMRect
+  anchor: Element // the clicked character
 }
 
 /** a new lesson keeps the author, the students' language, the fonts, the reading settings and the PDF settings */
@@ -94,6 +94,8 @@ class Store {
   appIcon = $state<AppIcon>('A')
   ready = $state(false)
   loadError = $state<string | null>(null)
+  /** what was typed while the dictionary was not loaded, not yet taken into the lesson */
+  pending = $state<string | null>(null)
   exporting = $state(false)
   present = $state(false)
   /** a lesson is being saved, its dialog included */
@@ -138,16 +140,17 @@ class Store {
   #settings!: KV
   #db!: KV
   #versions: Record<string, string> = {}
-  #pending: string | null = null
   #toastTimer = 0
   #opener: [number, number] | null = null
 
   async init() {
-    this.#settings = await kv('settings.json')
+    const settings = await kv('settings.json')
     this.#db = await kv('corrections.json')
-    this.lesson = { ...blank(null), ...((await this.#settings.get<Lesson>('draft')) ?? {}), format: 2 }
-    this.path = (await this.#settings.get<string>('path')) ?? null
-    this.dirty = (await this.#settings.get<boolean>('dirty')) ?? false
+    this.lesson = { ...blank(null), ...((await settings.get<Lesson>('draft')) ?? {}), format: 2 }
+    this.path = (await settings.get<string>('path')) ?? null
+    this.dirty = (await settings.get<boolean>('dirty')) ?? false
+    this.pending = (await settings.get<string | null>('pending')) ?? null
+    this.#settings = settings           // from here on typing is kept: the draft is read
     this.size = clampSize((await this.#settings.get<number>('size')) ?? 28)
     this.fancyPreview = (await this.#settings.get<boolean>('fancyPreview')) ?? true
     const icon = await this.#settings.get<string>('appIcon')
@@ -174,7 +177,12 @@ class Store {
     this.ready = true
     this.#warnNotInstalled()
     // text typed while Python was loading is taken in now
-    if (this.#pending !== null && this.#pending !== this.lesson.text) this.textChanged(this.#pending)
+    if (this.pending !== null) {
+      const typed = this.pending
+      this.pending = null
+      if (typed === this.lesson.text) this.#saveDraft()
+      else this.textChanged(typed)
+    }
     if (testing) this.#selfTest(performance.now() - start)
   }
 
@@ -288,7 +296,18 @@ class Store {
 
   #saveDraft() {
     return Promise.all([this.#settings.set('draft', $state.snapshot(this.lesson)),
-      this.#settings.set('path', this.path), this.#settings.set('dirty', this.dirty)])
+      this.#settings.set('path', this.path), this.#settings.set('dirty', this.dirty),
+      this.#settings.set('pending', this.pending)])
+  }
+
+  /** starts the window again, after the dictionary failed to load; what was typed is in the draft */
+  async retry() {
+    try {
+      await this.flush()
+    } catch (e) {
+      return this.notify(`The lesson could not be saved: ${e}`, true)
+    }
+    location.reload()
   }
 
   /** writes the draft and the history to disk now (before an update restarts the
@@ -327,13 +346,18 @@ class Store {
 
   // --- typing -------------------------------------------------------------------
 
-  textChanged(value: string) {
-    if (!this.ready) return void (this.#pending = value)
+  /** beforeCaret: the text up to the caret, which tells equal characters apart */
+  textChanged(value: string, beforeCaret?: string) {
+    if (!this.#settings) return
+    if (!this.ready) {
+      this.pending = value
+      return this.changed()
+    }
     if (value === this.lesson.text) return
     // the editor's positions belong to the text as it was
     this.editor = null
     const old = this.lesson.text
-    const res = python.migrate({ ...($state.snapshot(this.lesson) as Lesson), text: value }, old)
+    const res = python.migrate({ ...($state.snapshot(this.lesson) as Lesson), text: value }, old, beforeCaret)
     this.lesson = res.lesson
     for (const [a, i, b, j] of res.moves) this.#moveRecord(a, i, b, j)
     if (res.lost) this.notify(`${res.lost} correction(s) no longer apply, as the text they were on was replaced or removed.`, false, true)
@@ -361,7 +385,7 @@ class Store {
   openEditor(r: number, i: number, anchor: Element) {
     this.#opener = [r, i]
     this.editor = { r, span: initialSpan(this.rows[r], i), active: i, asked: [], vals: {}, note: '',
-      anchor: anchor.getBoundingClientRect() }
+      anchor }
   }
 
   /** closes the editor; from the keyboard or its buttons, the focus goes back to the character */
@@ -583,7 +607,7 @@ class Store {
     this.dirty = false
     this.editor = null
     // text typed while Python was loading belongs to the replaced lesson
-    this.#pending = null
+    this.pending = null
     this.#saveDraft()
   }
 
