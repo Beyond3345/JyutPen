@@ -42,7 +42,7 @@ const fontRef = (f: Font) => ({ postscript: f.postscript, hint: f.hint, file: f.
 export const commands = {
   /** fonts: the installed fonts the TeX source uses, copied next to it to compile */
   exportPdf: (tex: string, name: string, fonts: Font[]) =>
-    invoke<{ path: string | null; missing: string[] }>('export_pdf', { tex, name, fonts: fonts.map(fontRef) }),
+    invoke<{ path: string | null; missing: string[]; cut: boolean }>('export_pdf', { tex, name, fonts: fonts.map(fontRef) }),
   openLesson: () => invoke<[string, string] | null>('open_lesson'),
   saveLesson: (contents: string, name: string, path: string | null) =>
     invoke<string | null>('save_lesson', { contents, name, path }),

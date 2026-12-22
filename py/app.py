@@ -485,6 +485,10 @@ JYUTPING
 \pagestyle{plain}
 \tracinglostchars=1
 \renewcommand\arraystretch{1.6}
+% a sentence with its lines stays on one page, unless it is longer than a page
+\newenvironment{sentence}
+  {\par\setbox0=\vbox\bgroup\setlength\parindent{0pt}\setlength\parskip{0pt}\raggedright}
+  {\par\egroup\ifdim\dimexpr\ht0+\dp0\relax>\textheight\unvbox0 \else\noindent\box0 \fi\par\vspace{6mm}}
 """
 # Evenly spaced: every character as wide as the widest Jyutping of the lesson,
 # as xjyutping's width=auto does for a block, which \xjyutping{..}{..} lacks.
@@ -562,16 +566,16 @@ def _jyutping_cell(items):
 def _sentence(row, text, audience):
     """A sentence with its Jyutping above the characters and, under it, lines
     for the students' translation or notes: one line per 15 characters, at most
-    three. Each sentence stays on one page."""
+    three. Each sentence stays on one page if it fits on one."""
     syls = ' '.join(it['r'] for it in row['items'] if it['cjk'])
     lines = min(3, 1 + sum(it['cjk'] for it in row['items']) // 15)
     label = text['blank'] + (':' if audience == 'en' else '：')
     return '\n'.join(
-        [r'\noindent\begin{minipage}{\linewidth}\raggedright',
+        [r'\begin{sentence}',
          rf'{{\Large\xjyutping{{{escape(row["line"])}}}{{{syls}}}\par}}',
          rf'\vspace{{3mm}}\noindent{{\small {label}}}\enspace\hrulefill\par']
         + [r'\vspace{5mm}\noindent\hrulefill\par'] * (lines - 1)
-        + [r'\end{minipage}\par\vspace{6mm}', ''])
+        + [r'\end{sentence}', ''])
 
 
 def make_tex(lesson_json):

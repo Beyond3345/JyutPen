@@ -25,6 +25,11 @@ human or agent.
 - Corrections stay with their characters when a line is split, joined or
   pasted over together with others, and those on replaced text are reported.
   Before, they were dropped without a word.
+- A sentence longer than a page goes on over the next pages of the PDF; its
+  end was missing. A character or word entry too tall for a page, which cannot
+  break, is reported.
+- Characters missing from the fonts are also reported when the TeX log is not
+  valid UTF-8.
 
 ## [2.1.0] - 2026-12-09
 
@@ -576,7 +581,8 @@ the UI it is the third radio button, 廣東話.
 Sentences are written by `_sentence`: the sentence in `\Large` with its
 readings through `\xjyutping{…}{…}`, as before, then the label (English:,
 普通話： or 筆記：) and one writing line per 15 characters, at most three, all
-in a `minipage` so that a sentence never splits across pages. The plain
+in the `sentence` environment of the preamble, which keeps a sentence on one
+page unless it is longer than a page. The plain
 Jyutping of a sentence is no longer printed, since the rubies carry it.
 
 ### 6.3 The tone chart

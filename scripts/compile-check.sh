@@ -3,7 +3,8 @@
 # texbundle, from an empty cache (and without network where sandbox-exec exists),
 # then once more with each other font of py/fonts.json (whose missing characters
 # come from the other Chinese fonts), and fails on a TeX error, a missing log,
-# a syllable count mismatch or a character that no font prints.
+# a syllable count mismatch, a character that no font prints or text that runs off
+# the page (the last sentence of the fixture is longer than one).
 #   scripts/compile-check.sh                 also renders PNGs with gs for a visual check
 #   scripts/compile-check.sh --engine-only   engine checks only (CI)
 # Needs the output of scripts/vendor.mjs and Python; XJYUTPING_PY points at xjyutping-py.
@@ -52,6 +53,7 @@ open(sys.argv[2], 'w', encoding='utf8').write(app.make_tex(json.dumps(lesson)))
   if grep -q 'syllable(s)' "$log"; then echo "FAIL $audience: syllable count"; grep -n -B1 'syllable(s)' "$log"; status=1; fi
   # every character of the fixture is in one of the Chinese fonts
   if grep -q 'Missing character' "$log"; then echo "FAIL $audience: characters without a glyph:"; grep 'Missing character' "$log" | sort -u; status=1; fi
+  if grep -q 'Overfull .vbox' "$log"; then echo "FAIL $audience: text runs off the page"; grep 'Overfull .vbox' "$log"; status=1; fi
   echo "ok   $audience: $(grep -c . "$log") log lines, $(wc -c < "$OUT/$audience.pdf" | tr -d ' ') bytes of PDF"
 done
 

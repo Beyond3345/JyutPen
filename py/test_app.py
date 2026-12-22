@@ -291,10 +291,10 @@ def test_sentences_are_written_out_with_lines_for_notes():
         body = tex(f'{short}\n{long}', audience=audience)
         part = body[body.index('\\section*{'):]
         assert 'longtable' not in part and 'Sentence &' not in part and '句子 &' not in part
-        assert part.count('\\begin{minipage}') == 2 and part.count('{\\small ' + label + '}\\enspace\\hrulefill') == 2
+        assert part.count('\\begin{sentence}') == 2 and part.count('{\\small ' + label + '}\\enspace\\hrulefill') == 2
         assert '\\Large\\xjyutping{我哋去銀行。}{ngo5 dei6 heoi3 ngan4 hong4}' in part
     # one writing line per 15 characters, at most three
-    blocks = tex(f'{short}\n{long}').split('\\begin{minipage}')[1:]
+    blocks = tex(f'{short}\n{long}').split('\\begin{sentence}')[1:]
     assert [b.count('\\hrulefill') for b in blocks] == [1, 2]
 
 

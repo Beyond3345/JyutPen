@@ -522,8 +522,9 @@ class Store {
       this.notify(`Saved ${res.path}`
         + (replaced.length ? `. Not in ${fonts.join(' or ')}, printed in another font: ${replaced.join(' ')}` : '')
         + (res.missing.length ? `. In no font, printed blank: ${res.missing.join(' ')}` : '')
+        + (res.cut ? '. A character or word entry is taller than the page and is cut off: click its kind in the preview to make it a sentence' : '')
         + (chosen.system ? `. As the licence of ${chosen.name} requires, the PDF can be viewed and printed but not edited or copied from` : ''),
-        false, replaced.length + res.missing.length > 0 || !!chosen.system)
+        false, replaced.length + res.missing.length > 0 || res.cut || !!chosen.system)
     } catch (e) {
       this.notify(String(e).trim().split('\n').pop()!, true)
     } finally {

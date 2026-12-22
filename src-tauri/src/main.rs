@@ -20,6 +20,8 @@ struct Exported {
     path: Option<String>,
     /// characters the log reports as missing from the chosen fonts
     missing: BTreeSet<String>,
+    /// something is taller than its page, so its end is not in the PDF
+    cut: bool,
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -42,6 +44,11 @@ fn with_ext(mut path: PathBuf, ext: &str) -> PathBuf {
         path.set_file_name(name);
     }
     path
+}
+
+/// Whether the log reports something taller than its page (a table row cannot break).
+fn is_cut(log: &str) -> bool {
+    log.contains("Overfull \\vbox")
 }
 
 fn missing_chars(log: &str) -> BTreeSet<String> {
@@ -171,10 +178,11 @@ fn remove_fonts(job: &Path) {
 }
 
 /// Compiles `tex` with the bundled Tectonic in the app's cache folder and
-/// returns the PDF and the characters the log reports as missing from the chosen fonts.
+/// returns the PDF, the characters the log reports as missing from the chosen fonts and
+/// whether something was cut off at the end of a page.
 /// The installed fonts it uses are copied next to the lesson for this compile only
 /// (callers hold the ExportLock, so no other compile uses the folder meanwhile).
-async fn compile(app: &AppHandle, tex: String, fonts: &[SystemFontRef]) -> Result<(PathBuf, BTreeSet<String>), String> {
+async fn compile(app: &AppHandle, tex: String, fonts: &[SystemFontRef]) -> Result<(PathBuf, BTreeSet<String>, bool), String> {
     let cache = app.path().app_cache_dir().map_err(err)?;
     let job = cache.join("job");
     fs::create_dir_all(&job).map_err(err)?;
@@ -194,7 +202,7 @@ async fn compile(app: &AppHandle, tex: String, fonts: &[SystemFontRef]) -> Resul
     result
 }
 
-async fn run_tectonic(app: &AppHandle, cache: &Path, job: &Path, tex: String) -> Result<(PathBuf, BTreeSet<String>), String> {
+async fn run_tectonic(app: &AppHandle, cache: &Path, job: &Path, tex: String) -> Result<(PathBuf, BTreeSet<String>, bool), String> {
     let source = job.join("lesson.tex");
     let pdf = job.join("lesson.pdf");
     fs::write(&source, tex).map_err(err)?;
@@ -223,8 +231,10 @@ async fn run_tectonic(app: &AppHandle, cache: &Path, job: &Path, tex: String) ->
         let cause = stderr.lines().find(|l| l.starts_with("error:")).unwrap_or("");
         return Err(format!("The PDF could not be made:\n{}\n{cause}", tail(&stderr)));
     }
-    let missing = missing_chars(&fs::read_to_string(job.join("lesson.log")).unwrap_or_default());
-    Ok((pdf, missing))
+    // TeX breaks long log lines between bytes, so the log may not be valid UTF-8
+    let log = fs::read(job.join("lesson.log")).unwrap_or_default();
+    let log = String::from_utf8_lossy(&log);
+    Ok((pdf, missing_chars(&log), is_cut(&log)))
 }
 
 #[tauri::command]
@@ -236,7 +246,7 @@ async fn export_pdf(
     fonts: Vec<SystemFontRef>,
 ) -> Result<Exported, String> {
     let _one = lock.0.lock().await;
-    let (pdf, missing) = compile(&app, tex, &fonts).await?;
+    let (pdf, missing, cut) = compile(&app, tex, &fonts).await?;
     let Some(dest) = app
         .dialog()
         .file()
@@ -244,13 +254,13 @@ async fn export_pdf(
         .set_file_name(file_name(&name, "pdf"))
         .blocking_save_file()
     else {
-        return Ok(Exported { path: None, missing });
+        return Ok(Exported { path: None, missing, cut });
     };
     let dest = with_ext(dest.into_path().map_err(err)?, "pdf");
     fs::copy(&pdf, &dest).map_err(err)?;
     let shown = dest.display().to_string();
     app.opener().open_path(shown.clone(), None::<&str>).map_err(err)?;
-    Ok(Exported { path: Some(shown), missing })
+    Ok(Exported { path: Some(shown), missing, cut })
 }
 
 /// `--self-test <report file>` on the command line: the window reads a sample
@@ -294,7 +304,7 @@ async fn self_test_done(
     for job in jobs.unwrap_or_default() {
         let files: Vec<String> = job.fonts.iter().map(|f| f.file.clone()).collect();
         match compile(&app, job.tex, &job.fonts).await {
-            Ok((pdf, missing)) => {
+            Ok((pdf, missing, _)) => {
                 // an installed font was loaded by TeX (fontspec logs its file) and its copy is gone again
                 let dir = pdf.parent().unwrap_or(Path::new("."));
                 let log = fs::read_to_string(dir.join("lesson.log")).unwrap_or_default();
@@ -518,6 +528,8 @@ mod tests {
         let log = "Missing character: There is no 𢯎 (U+22BCE) in font I.Ming!\nok\n\
                    Missing character: There is no 𢯎 (U+22BCE) in font Noto!";
         assert_eq!(missing_chars(log), BTreeSet::from(["𢯎".to_string()]));
+        assert!(is_cut("Overfull \\vbox (350.0pt too high) has occurred while \\output is active []"));
+        assert!(!is_cut("Overfull \\hbox (3.0pt too wide) in paragraph"));
     }
 
     #[test]
