@@ -119,6 +119,10 @@
     width: max-content;
     min-width: 300px;
     max-width: min(460px, calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
     padding: 14px;
     border: 1px solid var(--border);
     border-radius: 16px;
@@ -140,7 +144,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 12px;
+    /* a long word scrolls here, with the buttons in reach; the padding holds the focus rings */
+    flex: 0 1 auto;
+    min-height: 72px;
+    overflow-y: auto;
+    padding: 2px;
+    margin: -2px -2px 10px;
   }
   .field {
     display: flex;
