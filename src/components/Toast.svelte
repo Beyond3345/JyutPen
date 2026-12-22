@@ -5,7 +5,7 @@
 
 <!-- the live region always exists, so that screen readers announce what appears in it -->
 <div class="region" role="status" aria-live="polite">
-  {#if store.toast && !store.present}
+  {#if store.toast}
     <div class="toast" class:error={store.toast.error} role={store.toast.error ? 'alert' : undefined}>
       {#if store.toast.error}<Icon name="triangle-alert" />{/if}
       <span>{store.toast.text}</span>

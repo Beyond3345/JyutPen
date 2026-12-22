@@ -86,6 +86,13 @@ export async function setFullscreen(on: boolean) {
   if (TAURI) await getCurrentWindow().setFullscreen(on)
 }
 
+/** calls back when the window has left full screen, also by the system's own button */
+export async function onLeaveFullscreen(done: () => void) {
+  if (!TAURI) return
+  const w = getCurrentWindow()
+  await w.onResized(async () => { if (!(await w.isFullscreen())) done() })
+}
+
 const faces = new Map<string, Promise<boolean>>()
 const wanted: Record<string, string> = {}
 

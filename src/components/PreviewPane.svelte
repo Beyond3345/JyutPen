@@ -16,6 +16,8 @@
       <IconButton icon="plus" label="Larger text" onclick={() => store.setSize(store.size + 4)} />
       <IconButton icon="presentation" label="Present (Esc to leave)" onclick={() => store.setPresent(true)} />
     </div>
+  {:else}
+    <div class="leave"><IconButton icon="x" label="Leave Present (Esc)" onclick={() => store.setPresent(false)} /></div>
   {/if}
 
   <div class="rows">
@@ -54,6 +56,16 @@
     height: 44px;
     padding: 8px 12px 0 28px;
     flex-wrap: nowrap;
+  }
+  .leave {
+    position: fixed;
+    top: 8px;
+    right: 20px;
+    z-index: 5;
+  }
+  .leave :global(.btn) {
+    width: 44px;
+    height: 44px;
   }
   .grow {
     flex: 1;

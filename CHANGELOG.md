@@ -36,6 +36,15 @@ human or agent.
   Lessons are now written as format 2; those of format 1 open as before.
 - Characters missing from the fonts are also reported when the TeX log is not
   valid UTF-8.
+- Saving a lesson or exporting the corrections replaces the file only once the
+  new one is written whole, so a crash or a full disk no longer destroys it.
+- What is typed while a lesson is being saved still counts as unsaved. The file
+  dialogs now belong to the window, which waits for them.
+- The last moments of typing are kept when the app is closed.
+- Present has a button to leave it, shows notices and errors, and ends when the
+  window leaves full screen by the system's own button.
+- A lesson file with a byte-order mark opens; one with a line break in a
+  reading loses that correction, and a file over 16 MB is refused.
 
 ## [2.1.0] - 2026-12-09
 
@@ -320,7 +329,7 @@ This repository holds the teaching tool, and the table below lists its files.
 | --- | --- |
 | `src/App.svelte`, `src/components/`, `src/lib/`, `src/app.css` | The interface in Svelte 5: the layout, the parts of the window, the state and the design tokens (Section 7). |
 | `py/app.py` | The bridge to xjyutping-py: readings with corrections, sorting, candidates, checks and the LaTeX source (Sections 2.2 and 2.3). |
-| `py/test_app.py` | The tests of `app.py` (44 tests). |
+| `py/test_app.py` | The tests of `app.py` (51 tests). |
 | `py/fonts.json`, `py/glyphs/` | The fonts the teacher chooses from, pinned by sha256, and the code points of each, made by `scripts/glyphs.py` (Section 9.3). |
 | `tex/fonts/` | The fonts' copyright lines and licence texts, shipped in the app. |
 | `src-tauri/src/main.rs` | The Rust commands: compile with Tectonic, open and save lessons, export corrections and the self-test (Section 2.7). |

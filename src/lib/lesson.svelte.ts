@@ -4,7 +4,7 @@
 // what the teacher chose and keeps the corrections database in step.
 import { tick } from 'svelte'
 import { python, startPython } from './python'
-import { TAURI, kv, appVersion, commands, askSaveDiscard, askClearHistory, setFullscreen, loadFont, systemFont, type KV } from './platform'
+import { TAURI, kv, appVersion, commands, askSaveDiscard, askClearHistory, setFullscreen, onLeaveFullscreen, loadFont, systemFont, type KV } from './platform'
 import type { Font, Item, Kind, Lesson, PdfOption, Row } from './types'
 import fontList from '../../py/fonts.json'
 import { updater } from './update.svelte'
@@ -96,6 +96,8 @@ class Store {
   loadError = $state<string | null>(null)
   exporting = $state(false)
   present = $state(false)
+  /** a lesson is being saved, its dialog included */
+  saving = $state(false)
   editor = $state<Editor | null>(null)
   dialog = $state(false)
   settingsOpen = $state(false)
@@ -137,7 +139,6 @@ class Store {
   #db!: KV
   #versions: Record<string, string> = {}
   #pending: string | null = null
-  #draftTimer = 0
   #toastTimer = 0
   #opener: [number, number] | null = null
 
@@ -152,6 +153,7 @@ class Store {
     const icon = await this.#settings.get<string>('appIcon')
     this.appIcon = APP_ICONS.find(([k]) => k === icon)?.[0] ?? 'A'
     if (this.appIcon !== 'A') commands.setAppIcon(this.appIcon).catch(() => {})
+    onLeaveFullscreen(() => { if (this.present) this.setPresent(false) })
     const testing = await commands.selfTest()
     updater.init(this.#settings, testing)
     const start = performance.now()
@@ -280,8 +282,8 @@ class Store {
 
   changed() {
     this.dirty = true
-    clearTimeout(this.#draftTimer)
-    this.#draftTimer = window.setTimeout(() => this.#saveDraft(), 400)
+    // at once: the store writes its file 300 ms after the last change and when the app quits
+    this.#saveDraft()
   }
 
   #saveDraft() {
@@ -292,7 +294,6 @@ class Store {
   /** writes the draft and the history to disk now (before an update restarts the
    * app); throws if either cannot be written */
   async flush() {
-    clearTimeout(this.#draftTimer)
     await this.#saveDraft()
     await Promise.all([this.#settings.save(), this.#db.save()])
   }
@@ -541,21 +542,29 @@ class Store {
     for (const k of Object.keys(this.lesson.kinds)) if (!lines.has(k)) delete this.lesson.kinds[k]
   }
 
+  /** the lesson as its file holds it */
+  #contents = () => JSON.stringify($state.snapshot(this.lesson), null, 1)
+
   async save(saveAs: boolean) {
     // without Python the rows are unknown, and pruning would drop every spot
-    if (!TAURI || !this.ready) return false
+    if (!TAURI || !this.ready || this.saving) return false
+    this.saving = true
     this.#prune()
+    const contents = this.#contents()
     let saved: string | null
     try {
-      saved = await commands.saveLesson(JSON.stringify($state.snapshot(this.lesson), null, 1),
+      saved = await commands.saveLesson(contents,
         this.lesson.title || 'lesson', saveAs ? null : this.path)
     } catch (e) {
       this.notify(`The lesson could not be saved: ${e}`, true)
       return false
+    } finally {
+      this.saving = false
     }
     if (!saved) return false
     this.path = saved
-    this.dirty = false
+    // what was typed since is not in the file
+    this.dirty = this.#contents() !== contents
     this.#saveDraft()
     this.notify(`Saved ${saved}`)
     return true
@@ -564,7 +573,7 @@ class Store {
   async #mayDiscard() {
     if (!this.dirty || !TAURI) return true
     const answer = await askSaveDiscard()
-    if (answer === 'Save') return this.save(false)
+    if (answer === 'Save') return (await this.save(false)) && !this.dirty
     return answer === 'Discard'
   }
 
@@ -579,11 +588,11 @@ class Store {
   }
 
   async newLesson() {
-    if (await this.#mayDiscard()) this.#replace(blank(this.lesson), null)
+    if (!this.saving && (await this.#mayDiscard())) this.#replace(blank(this.lesson), null)
   }
 
   async open() {
-    if (!TAURI || !this.ready || !(await this.#mayDiscard())) return
+    if (!TAURI || !this.ready || this.saving || !(await this.#mayDiscard())) return
     let file: [string, string] | null
     try {
       file = await commands.openLesson()

@@ -208,8 +208,8 @@ Applications (or any folder you can write to), not run from the disk image.
 ### Presenting in class
 
 A− and A+ change the size of the annotated text, and Present shows only the
-annotated text on the whole screen, without the input and the marks. Esc
-leaves it.
+annotated text on the whole screen, without the input and the marks. Esc,
+or the × in the corner, leaves it.
 
 ### Sending corrections to the maintainer
 
