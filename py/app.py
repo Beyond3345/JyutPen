@@ -43,10 +43,11 @@ def _lines(text):
 
 
 @functools.cache
-def _known_syllables():
+def _known_syllables(lazy=False):
     data = Path(xjyutping.DATA_DIR)
-    return {s for name in ('chars.tsv', 'words.tsv')
-            for s in re.findall(r'\b[a-z]+[1-6]\b', (data / name).read_text(encoding='utf8'))}
+    known = {s for name in ('chars.tsv', 'words.tsv')
+             for s in re.findall(r'\b[a-z]+[1-6]\b', (data / name).read_text(encoding='utf8'))}
+    return known | {xjyutping._lazy(s, lazy) for s in known} if lazy else known
 
 
 # the fonts the teacher chooses from (py/fonts.json): a Chinese font for the
@@ -277,9 +278,10 @@ def candidates(lesson_json, row, i):
                        'all': list(dict.fromkeys(s for s in found if SYL.match(s)))}, ensure_ascii=False)
 
 
-def check(s):
+def check(s, lazy='off'):
+    """A typed syllable; with lazy sounds on, their forms (o5 for ngo5) are known too."""
     s = s.strip().lower()
-    return json.dumps({'value': s, 'valid': bool(SYL.match(s)), 'known': s in _known_syllables()})
+    return json.dumps({'value': s, 'valid': bool(SYL.match(s)), 'known': s in _known_syllables(LAZY.get(lazy, False))})
 
 
 def _localize(lesson):
@@ -301,11 +303,19 @@ def localize(lesson_json):
     return json.dumps(_localize(json.loads(lesson_json)), ensure_ascii=False)
 
 
+# The format of the lesson files. In 2 (JyutPen 2.0.0, which still wrote 1) every
+# correction is a spot; the word corrections of 1 are turned into spots.
+FORMAT = 2
+
+
 def clean(lesson_json):
-    """A lesson read from a file, keeping only well-formed corrections."""
+    """A lesson read from a file, keeping only well-formed corrections; {'newer':
+    True} for a format this version does not know, of which Save would lose parts."""
     lesson = json.loads(lesson_json)
     if not isinstance(lesson, dict):
         raise ValueError('not a lesson')
+    if isinstance(lesson.get('format'), (int, float)) and lesson['format'] > FORMAT:
+        return json.dumps({'newer': True})
     part = lambda name: lesson.get(name) if isinstance(lesson.get(name), dict) else {}
     dropped = []
     words = {}
@@ -329,7 +339,7 @@ def clean(lesson_json):
         if good:
             spots[line] = good
     kinds = {k: v for k, v in part('kinds').items() if v in ('char', 'word', 'sentence')}
-    lesson.update(words=words, spots=spots, kinds=kinds, audience=_audience(lesson),
+    lesson.update(format=FORMAT, words=words, spots=spots, kinds=kinds, audience=_audience(lesson),
                   toneChart=lesson.get('toneChart') is True, **_options(lesson), **_fonts(lesson),
                   **_reading(lesson))
     for field in ('title', 'author', 'date', 'text'):

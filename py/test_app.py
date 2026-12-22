@@ -249,6 +249,19 @@ def test_migrate_follows_splits_joins_and_pastes():
     assert edit('行\n行', '行\n行呀', {'行': {'0': 'hang4'}})[:2] == ({'行': {'0': 'hang4'}, '行呀': {'0': 'hang4'}}, 0)
 
 
+def test_lesson_formats():
+    for fmt in (None, 1, 2, 'x'):
+        assert json.loads(app.clean(json.dumps(lesson('行', format=fmt))))['lesson']['format'] == 2
+    assert json.loads(app.clean(json.dumps(lesson('行', format=3)))) == {'newer': True}
+
+
+def test_lazy_readings_are_known():
+    known = lambda s, lazy: json.loads(app.check(s, lazy))['known']
+    assert [known('o5', z) for z in ('off', 'on', 'all')] == [False, True, True]
+    assert [known('hoen1', z) for z in ('off', 'on', 'all')] == [False, False, True]
+    assert known('ngo5', 'on') and not known('zzz1', 'all')
+
+
 def test_clean_survives_malformed_parts():
     raw = lesson('x', words=['a'], spots={'行': None, '好': {'²': 'hou2', '02': 'hou3'}}, kinds='odd')
     got = json.loads(app.clean(json.dumps(raw)))['lesson']

@@ -68,7 +68,7 @@ export type Editor = {
   r: number
   span: number[]
   active: number
-  force: boolean // the next Save accepts syllables xjyutping does not know
+  asked: string[] // syllables xjyutping does not know that the next Save accepts
   vals: Record<number, string> // what was typed, kept when the editor redraws
   note: string
   anchor: DOMRect
@@ -76,7 +76,7 @@ export type Editor = {
 
 /** a new lesson keeps the author, the students' language, the fonts, the reading settings and the PDF settings */
 function blank(prev: Lesson | null): Lesson {
-  return { format: 1, title: '', author: prev?.author ?? '', date: '', audience: prev?.audience ?? 'en',
+  return { format: 2, title: '', author: prev?.author ?? '', date: '', audience: prev?.audience ?? 'en',
     toneChart: prev?.toneChart ?? false, evenSpacing: prev?.evenSpacing ?? true, fancy: prev?.fancy ?? true,
     separatePages: prev?.separatePages ?? false, chineseFont: prev?.chineseFont ?? defaultFont('chinese'),
     jyutpingFont: prev?.jyutpingFont ?? defaultFont('jyutping'), script: prev?.script ?? 'auto', lazy: prev?.lazy ?? 'off', text: '', words: {}, spots: {}, kinds: {} }
@@ -144,7 +144,7 @@ class Store {
   async init() {
     this.#settings = await kv('settings.json')
     this.#db = await kv('corrections.json')
-    this.lesson = { ...blank(null), ...((await this.#settings.get<Lesson>('draft')) ?? {}) }
+    this.lesson = { ...blank(null), ...((await this.#settings.get<Lesson>('draft')) ?? {}), format: 2 }
     this.path = (await this.#settings.get<string>('path')) ?? null
     this.dirty = (await this.#settings.get<boolean>('dirty')) ?? false
     this.size = clampSize((await this.#settings.get<number>('size')) ?? 28)
@@ -359,7 +359,7 @@ class Store {
 
   openEditor(r: number, i: number, anchor: Element) {
     this.#opener = [r, i]
-    this.editor = { r, span: initialSpan(this.rows[r], i), active: i, force: false, vals: {}, note: '',
+    this.editor = { r, span: initialSpan(this.rows[r], i), active: i, asked: [], vals: {}, note: '',
       anchor: anchor.getBoundingClientRect() }
   }
 
@@ -398,12 +398,12 @@ class Store {
   saveEditor(boxes: string[]) {
     const e = this.editor
     if (!e) return
-    const vals = boxes.map(b => python.check(b))
+    const vals = boxes.map(b => python.check(b, this.lesson.lazy))
     const bad = vals.find(v => !v.valid)
     if (bad) return void (e.note = `"${bad.value}" is not a Jyutping syllable (letters, then a tone 1–6).`)
     const unknown = vals.filter(v => !v.known).map(v => v.value)
-    if (unknown.length && !e.force) {
-      e.force = true
+    if (unknown.some(v => !e.asked.includes(v))) {
+      e.asked = unknown
       return void (e.note = `${unknown.join(', ')} is not a syllable xjyutping knows. Save again to use it.`)
     }
     this.apply(e.r, e.span, vals.map(v => v.value))
@@ -593,9 +593,10 @@ class Store {
     if (!file) return
     try {
       const res = python.clean(file[1])
+      if (res.newer) return this.notify('This lesson was saved by a newer version of JyutPen. Update the app to open it.', true)
       // a font may have been installed since the app started
       await this.checkInstalled()
-      this.#replace({ ...blank(this.lesson), ...res.lesson, format: 1 }, file[0])
+      this.#replace({ ...blank(this.lesson), ...res.lesson }, file[0])
       if (res.dropped.length) this.notify(`Opened; dropped invalid corrections: ${res.dropped.join(', ')}`, false, true)
       else this.notify(`Opened ${file[0]}`)
       this.#warnNotInstalled()

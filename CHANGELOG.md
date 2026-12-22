@@ -28,6 +28,12 @@ human or agent.
 - A sentence longer than a page goes on over the next pages of the PDF; its
   end was missing. A character or word entry too tall for a page, which cannot
   break, is reported.
+- With lazy sounds on, the correction editor no longer calls the app's own
+  readings (我 *o5*) unknown.
+- The editor asks again for every unknown syllable, not only for the first.
+- A lesson saved by a later version with a newer format is refused with a
+  message; it was opened and lost what this version does not know when saved.
+  Lessons are now written as format 2; those of format 1 open as before.
 - Characters missing from the fonts are also reported when the TeX log is not
   valid UTF-8.
 
