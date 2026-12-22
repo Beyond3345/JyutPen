@@ -10,6 +10,7 @@ reading of one lone character in one line.
 import bisect
 import datetime
 import functools
+import itertools
 import json
 import os
 import re
@@ -337,36 +338,53 @@ def clean(lesson_json):
 
 
 def migrate(lesson_json, old_text):
-    """Carry the spots and kind of the one line that was edited over to its new
-    text: positions before the change stay, positions after it shift, and those
-    inside the edited part are dropped (counted in 'lost')."""
+    """Carry the spots and kinds of edited lines over to the new text. An edit
+    replaces one stretch of the text, over any number of lines: the characters
+    before and after it keep their corrections, on whatever line they are now,
+    and those of the characters it replaced are dropped (counted in 'lost'). A
+    line removed whole keeps its entry until the lesson is saved, so that it
+    has its corrections again when it is pasted elsewhere or undone."""
     lesson = json.loads(lesson_json)
     old, new = _lines(old_text), _lines(lesson.get('text', ''))
-    lost, moves = 0, []
-    if len(old) == len(new):
-        changed = [(a, b) for a, b in zip(old, new) if a != b]
-        if len(changed) == 1:
-            a, b = changed[0]
-            pre = len(os.path.commonprefix([a, b]))
-            suf = len(os.path.commonprefix([a[pre:][::-1], b[pre:][::-1]]))
-            spots = lesson.get('spots', {})
-            # an edit that makes the line equal to another keeps that line's own corrections
-            alone = new.count(b) == 1
-            if a in spots and a not in new and alone:
-                moved = {}
-                for i, s in spots.pop(a).items():
-                    i = int(i)
-                    j = i if i < pre else i + len(b) - len(a) if i >= len(a) - suf else None
-                    if j is None:
-                        lost += 1
-                    else:
-                        moved[str(j)] = s
-                        moves.append([a, i, b, j])
-                if moved:
-                    spots[b] = moved
-            kinds = lesson.get('kinds', {})
-            if a in kinds and a not in new and alone:
-                kinds[b] = kinds.pop(a)
+    a, b = '\n'.join(old), '\n'.join(new)
+    pre = len(os.path.commonprefix([a, b]))
+    suf = len(os.path.commonprefix([a[pre:][::-1], b[pre:][::-1]]))
+    starts = list(itertools.accumulate((len(line) + 1 for line in new), initial=0))
+    before, gone = set(old), set(old) - set(new)
+
+    def place(p):
+        # the new line and position of character p of the old text, None if it was
+        # replaced; a line of the old text keeps its own corrections
+        if pre <= p < len(a) - suf:
+            return None
+        q = p if p < pre else p + len(b) - len(a)
+        k = bisect.bisect_right(starts, q) - 1
+        return (new[k], q - starts[k]) if new[k] not in before else None
+
+    spots, kinds = lesson.setdefault('spots', {}), lesson.setdefault('kinds', {})
+    new_spots, new_kinds, moves, moved, start = {}, {}, [], set(), 0
+    for line in old:
+        if line in spots or line in kinds:
+            to = [place(start + i) for i in range(len(line))]
+            for t in filter(None, to):
+                moved.add(line)
+                if line in kinds:
+                    new_kinds.setdefault(t[0], kinds[line])
+            for i, s in spots.get(line, {}).items():
+                t = to[int(i)] if int(i) < len(to) else None
+                if t:
+                    new_spots.setdefault(t[0], {})[str(t[1])] = s
+                    # beside an identical line that stays, the correction is copied, not moved
+                    if line in gone:
+                        moves.append([line, int(i), *t])
+        start += len(line) + 1
+    kept = {(line, i) for line, i, *_ in moves}
+    lost = sum((line, int(i)) not in kept for line in gone for i in spots.get(line, ()))
+    for line in gone & moved:
+        spots.pop(line, None)
+        kinds.pop(line, None)
+    spots.update(new_spots)
+    kinds.update(new_kinds)
     return json.dumps({'lesson': lesson, 'lost': lost, 'moves': moves}, ensure_ascii=False)
 
 

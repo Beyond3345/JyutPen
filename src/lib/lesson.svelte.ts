@@ -116,8 +116,14 @@ class Store {
   /** printed characters the chosen fonts have no glyph for, which another font prints or nothing does */
   lacking: Item[] = $derived(this.rows.flatMap(row => (row.cjk && !row.duplicate ? row.items.filter(it => it.nofont) : [])))
 
-  correctionCount = $derived(Object.keys(this.lesson.words).length
-    + Object.values(this.lesson.spots).reduce((n, marks) => n + Object.keys(marks).length, 0))
+  /** the corrections in place; a line removed from the text keeps its own aside until Save, for pasting it back */
+  corrections = $derived.by(() => {
+    const lines = new Set(this.rows.map(r => r.line))
+    return Object.entries(this.lesson.spots).filter(([line]) => lines.has(line)).flatMap(([line, marks]) =>
+      Object.entries(marks).map(([i, value]) => ({ line, i, value, char: [...line][Number(i)] ?? '?' })))
+  })
+
+  correctionCount = $derived(Object.keys(this.lesson.words).length + this.corrections.length)
 
   /** the parts of the lesson that py/app.py reads to render (and to offer candidates) */
   readingInput(): Lesson {
@@ -329,11 +335,11 @@ class Store {
     const res = python.migrate({ ...($state.snapshot(this.lesson) as Lesson), text: value }, old)
     this.lesson = res.lesson
     for (const [a, i, b, j] of res.moves) this.#moveRecord(a, i, b, j)
-    if (res.lost) this.notify(`${res.lost} correction(s) sat in the edited part of the line and were dropped.`, false, true)
+    if (res.lost) this.notify(`${res.lost} correction(s) no longer apply, as the text they were on was replaced or removed.`, false, true)
     this.changed()
   }
 
-  /** a character correction follows its line when the line is edited */
+  /** the record of a correction follows its character to the line it is on now */
   async #moveRecord(a: string, i: number, b: string, j: number) {
     const rec = await this.#db.get<Record<string, unknown>>(`c|${a}|${i}`)
     if (!rec) return

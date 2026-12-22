@@ -228,6 +228,27 @@ def test_migrate_keeps_the_corrections_of_an_identical_line():
     assert got['moves'] == [['行，行！', 2, '行，咁行！', 3]]
 
 
+def test_migrate_follows_splits_joins_and_pastes():
+    def edit(old, new, spots, kinds={}):
+        got = json.loads(app.migrate(json.dumps(lesson(new, spots=spots, kinds=kinds)), old))
+        return got['lesson']['spots'], got['lost'], got['lesson']['kinds']
+    # Enter inside a corrected line, and the join that undoes it
+    whole, split = {'去行好': {'1': 'hong4', '2': 'hou3'}}, {'去行': {'1': 'hong4'}, '好': {'0': 'hou3'}}
+    assert edit('去行好\n呀', '去行\n好\n呀', whole) == (split, 0, {})
+    assert edit('去行\n好\n呀', '去行好\n呀', split) == (whole, 0, {})
+    assert edit('去行好', '去行\n好', {}, {'去行好': 'word'})[2] == {'去行': 'word', '好': 'word'}
+    # pasting over the end of one line, a whole line and the start of the next
+    spots = {'去行': {'0': 'heoi2', '1': 'hang4'}, '多謝': {'0': 'do2'}, '好呀': {'1': 'aa1'}}
+    got = edit('去行\n多謝\n好呀', '去街\n呢\n度呀', spots)
+    assert got[:2] == ({'去街': {'0': 'heoi2'}, '度呀': {'1': 'aa1'}, '多謝': {'0': 'do2'}}, 2)
+    # a line cut and pasted elsewhere has its correction again
+    cut = edit('多謝\n好', '好', {'多謝': {'0': 'do2'}})
+    assert cut[:2] == ({'多謝': {'0': 'do2'}}, 1)
+    assert edit('好', '好\n多謝', cut[0])[:2] == (cut[0], 0)
+    # one of two identical lines is edited: both keep the correction
+    assert edit('行\n行', '行\n行呀', {'行': {'0': 'hang4'}})[:2] == ({'行': {'0': 'hang4'}, '行呀': {'0': 'hang4'}}, 0)
+
+
 def test_clean_survives_malformed_parts():
     raw = lesson('x', words=['a'], spots={'行': None, '好': {'²': 'hou2', '02': 'hou3'}}, kinds='odd')
     got = json.loads(app.clean(json.dumps(raw)))['lesson']

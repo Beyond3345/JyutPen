@@ -18,6 +18,14 @@ human or agent.
 
 # Part I: Releases
 
+## [Unreleased]
+
+### Fixed
+
+- Corrections stay with their characters when a line is split, joined or
+  pasted over together with others, and those on replaced text are reported.
+  Before, they were dropped without a word.
+
 ## [2.1.0] - 2026-12-09
 
 The first version that updates itself: install it by hand once, and later
@@ -419,8 +427,8 @@ lost). The characters are set in `\Large` with `ratio=0.5`, which gives about
 The state module (`src/lib/lesson.svelte.ts`, Section 7) holds the lesson,
 and the preview draws each line from the JSON of `app.render`, as one
 `<ruby>` per character. It does not re-render while an
-input method composes, it moves a line's spots and kind when the line is
-edited (by common prefix and suffix, in `app.migrate`), and it keeps the draft
+input method composes, it moves the spots and kinds of edited lines, also over
+a split or a join (by common prefix and suffix of the text, in `app.migrate`), and it keeps the draft
 in the store. In a plain browser (`npx vite`), it uses `localStorage` instead
 of the store, so the interface can be tried without Tauri; only the files and
 the PDF then need the app.
