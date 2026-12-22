@@ -219,6 +219,12 @@ fn tail(text: &str) -> String {
     lines[lines.len().saturating_sub(12)..].join("\n")
 }
 
+/// The folder in the cache where PDFs are made. A self-test, which runs beside an
+/// open app or another self-test, has one of its own and removes it at the end.
+fn job_name() -> String {
+    self_test_report().map_or("job".into(), |_| format!("self-test-{}", std::process::id()))
+}
+
 /// Removes the copies of installed fonts from the job folder, which holds no other font.
 fn remove_fonts(job: &Path) {
     for entry in fs::read_dir(job).into_iter().flatten().flatten() {
@@ -237,7 +243,7 @@ fn remove_fonts(job: &Path) {
 /// (callers hold the ExportLock, so no other compile uses the folder meanwhile).
 async fn compile(app: &AppHandle, tex: String, fonts: &[SystemFontRef]) -> Result<(PathBuf, BTreeSet<String>, bool), String> {
     let cache = app.path().app_cache_dir().map_err(err)?;
-    let job = cache.join("job");
+    let job = cache.join(job_name());
     fs::create_dir_all(&job).map_err(err)?;
     remove_fonts(&job);
     let result = async {
@@ -403,6 +409,9 @@ async fn self_test_done(
             }
         }
     }
+    if let Ok(cache) = app.path().app_cache_dir() {
+        let _ = fs::remove_dir_all(cache.join(job_name()));
+    }
     report.push_str(if ok { "\nself-test ok\n" } else { "\nself-test FAILED\n" });
     fs::write(&path, report).map_err(err)?;
     app.exit(if ok { 0 } else { 1 });
@@ -540,6 +549,13 @@ fn update_blocked() -> Option<String> {
         .then(|| "JyutPen is running from the disk image or from where it was downloaded. Move it to Applications, open it from there and update again.".into())
 }
 
+/// The licences of the app and of all it contains (scripts/vendor.mjs), in the program for text files.
+#[tauri::command]
+fn open_licences(app: AppHandle) -> Result<(), String> {
+    let file = app.path().resource_dir().map_err(err)?.join("LICENCES.txt");
+    app.opener().open_path(file.display().to_string(), None::<&str>).map_err(err)
+}
+
 /// The page of the newest release, in the browser (a fixed address, so the
 /// window needs no permission to open links).
 #[tauri::command]
@@ -586,7 +602,7 @@ fn main() {
             }
             // a copy of an installed font left by a compile the app did not finish
             if let Ok(cache) = app.path().app_cache_dir() {
-                remove_fonts(&cache.join("job"));
+                remove_fonts(&cache.join(job_name()));
             }
             Ok(())
         })
@@ -594,6 +610,7 @@ fn main() {
             set_app_icon,
             update_blocked,
             open_release_page,
+            open_licences,
             export_pdf,
             system_font,
             system_font_data,

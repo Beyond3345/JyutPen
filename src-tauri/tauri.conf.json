@@ -48,7 +48,7 @@
       "icons/Assets.car"
     ],
     "externalBin": ["binaries/tectonic"],
-    "resources": { "resources/texbundle/": "texbundle/" },
+    "resources": { "resources/texbundle/": "texbundle/", "resources/LICENCES.txt": "LICENCES.txt" },
     "macOS": { "minimumSystemVersion": "13.3" },
     "windows": { "nsis": { "installMode": "currentUser" } }
   },

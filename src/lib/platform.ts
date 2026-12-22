@@ -53,6 +53,7 @@ export const commands = {
   /** why this copy cannot replace itself with an update, or null */
   updateBlocked: () => invoke<string | null>('update_blocked'),
   openReleasePage: () => (TAURI ? invoke('open_release_page') : Promise.resolve(window.open('https://github.com/Beyond3345/JyutPen/releases/latest'))),
+  openLicences: () => (TAURI ? invoke('open_licences') : Promise.resolve()),
   selfTest: () => (TAURI ? invoke<boolean>('self_test') : Promise.resolve(false)),
   selfTestStep: (step: string) => invoke('self_test_step', { step }),
   /** jobs: the TeX sources to compile, each with the installed fonts it uses; null when the test failed */

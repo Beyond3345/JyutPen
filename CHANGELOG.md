@@ -68,6 +68,19 @@ human or agent.
   editor until it closes; the text has a focus ring; corrected, guessed and
   missing readings say so in words.
 - Long lessons react faster: a keystroke reads only the line it changed.
+- The correction editor never grows taller than the window: the characters of a
+  long word scroll, and Save, Cancel and Reset stay in reach.
+- In a narrow or zoomed window the title and the date keep their place: the
+  buttons shorten, and then the title gets a row of its own.
+- The app carries the licences of all it contains, and the sources of the
+  readings, in one text that Settings opens.
+- When the newest release has no update for the computer's system, Check now
+  says so instead of blaming the connection. `docs/windows-build.md` tells how
+  to offer an installer built by hand as an update.
+- A self-test makes its PDFs in a folder of its own, so it no longer disturbs
+  an open app or another self-test.
+- `scripts/icon.sh` works with one copy of Icon Composer and says what is
+  missing.
 
 ## [2.1.0] - 2026-12-09
 

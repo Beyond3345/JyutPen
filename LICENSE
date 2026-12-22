@@ -31,7 +31,9 @@ following, each under its own licence and not covered by the MIT licence.
 - The xjyutping LaTeX package (https://github.com/Beyond3345/xjyutping-tex):
   xjyutping.sty under the LaTeX Project Public License 1.3c, the data files
   under CC BY-SA 4.0.
-- Pyodide (https://pyodide.org): Mozilla Public License 2.0.
+- Pyodide (https://pyodide.org, source at https://github.com/pyodide/pyodide):
+  Mozilla Public License 2.0. It contains Python (https://www.python.org),
+  under the licence of the Python Software Foundation.
 - Tectonic 0.17.0 (https://tectonic-typesetting.github.io): MIT licence.
 - The TeX Live 2024 files in tex/tl2024/: see tex/NOTICE.md.
 - The bundled fonts of py/fonts.json, unmodified (not those marked "system",
@@ -42,3 +44,8 @@ following, each under its own licence and not covered by the MIT licence.
   License. Their copyright lines and licence texts are in tex/fonts/, which
   the app also ships.
 - Tauri and its plugins (https://tauri.app): MIT or Apache 2.0.
+- Svelte (https://svelte.dev): MIT licence.
+- Icons of Lucide (https://lucide.dev): ISC licence, those from Feather MIT.
+
+scripts/vendor.mjs puts these licences together in LICENCES.txt, which the
+installed app carries and Settings opens.

@@ -5,7 +5,7 @@
   import Segmented from './Segmented.svelte'
   import Switch from './Switch.svelte'
   import { updater } from '../lib/update.svelte'
-  import { appVersion } from '../lib/platform'
+  import { appVersion, commands } from '../lib/platform'
 
   let version = $state('')
   appVersion().then(v => (version = v))
@@ -26,6 +26,16 @@
   let dlg: HTMLDialogElement | undefined = $state()
   // shown in the dialog, since a notice would sit behind it
   let fontError = $state('')
+
+  let licenceError = $state('')
+  async function openLicences() {
+    licenceError = ''
+    try {
+      await commands.openLicences()
+    } catch (e) {
+      licenceError = `The licences could not be opened. ${e}`
+    }
+  }
 
   $effect(() => {
     if (!dlg) return
@@ -135,7 +145,12 @@
       </li>
     </ul>
   {/if}
-  <footer>The fonts, the readings and the PDF settings are kept in the lesson and carried over to a new one.</footer>
+  <footer>The fonts, the readings and the PDF settings are kept in the lesson and carried over to a new one.
+    <p>JyutPen {version} is free software (MIT licence). Its readings are data under CC BY-SA 4.0, built from the LSHK Jyutping table,
+      rime-cantonese, CC-Canto, CC-CEDICT, ToJyutping, OpenCC and 粵音資料集叢.</p>
+    <button class="btn" onclick={openLicences}>Licences</button>
+    {#if licenceError}<p class="error" role="alert">{licenceError}</p>{/if}
+  </footer>
 </dialog>
 
 <style>
@@ -248,5 +263,8 @@
     border-top: 1px solid var(--border);
     font-size: 12.5px;
     color: var(--text-2);
+  }
+  footer p {
+    margin: 8px 0;
   }
 </style>

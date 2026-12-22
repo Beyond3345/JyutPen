@@ -405,13 +405,16 @@ Chinese font is copied to compile.
 ## Licences
 
 The code of this repository is released under the MIT licence (`LICENSE`).
-The app also ships the following, each under its own licence.
+The app also ships the following, each under its own licence. The texts are in
+`LICENCES.txt` in the app, which the Licences button in Settings opens.
 
 | Part | Licence |
 | --- | --- |
 | xjyutping-py and the xjyutping LaTeX package | MIT and LPPL 1.3c for the code, CC BY-SA 4.0 for the data |
-| Pyodide | MPL 2.0 |
+| Pyodide, with Python | MPL 2.0, PSF License |
 | Tectonic | MIT |
+| Tauri and Svelte | MIT |
+| The Lucide icons | ISC, some MIT |
 | TeX Live 2024 files in `tex/tl2024/` | the free licences of each package, mostly LPPL; see `tex/NOTICE.md` |
 | I.Ming 8.10 | IPA Font License Agreement 1.0 |
 | The other bundled fonts of `py/fonts.json` | SIL Open Font License 1.1, Latin Modern under the GUST Font License |

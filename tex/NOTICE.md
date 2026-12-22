@@ -12,8 +12,8 @@ licences of the TeX Live packages they come from, which are mainly,
   definitions), the LaTeX3 kernel (`expl3`, `l3backend-xetex`, `xparse`,
   `xtemplate`), the tools bundle (`array`, `longtable`), `fontspec`, `xeCJK`,
   `ctexhook`, `geometry`, `parskip`, `setspace`, `etoolbox`, `iftex`,
-  `ifvtex`, `keyval`, `kvoptions`, `kvsetkeys`, `ltxcmds`, `atbegshi` and
-  `atveryend`,
+  `ifvtex`, `keyval`, `kvoptions`, `kvsetkeys`, `ltxcmds`, `atbegshi`,
+  `atveryend`, and for the tone chart `pict2e`, `color`, `mathcolor` and `trig`,
 - the GUST Font License: the Latin Modern fonts (`lmroman*.otf`) and their
   font definitions,
 - the Knuth licence: the Computer Modern metrics (`cm*.tfm`) and the LaTeX
