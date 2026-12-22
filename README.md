@@ -73,7 +73,8 @@ PDF.
 
 ### Correcting a reading
 
-A correction applies to the place where it is made, and nowhere else. The
+A correction applies to the place where it is made, and to the same place in
+any line that is exactly the same, and nowhere else. The
 same word or character in another line, or elsewhere in the same line, keeps
 xjyutping's reading: 地下 corrected inside 地下樂團 does not change 地下
 standing alone.
