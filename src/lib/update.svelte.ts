@@ -27,7 +27,7 @@ class Updater {
   #last: Last | undefined
 
   get pill() {
-    return offered(this.update?.version, this.skip, this.later, this.now) || this.stage === 'downloading' || this.stage === 'ready'
+    return offered(this.update?.version, this.skip, this.later, this.now) || this.stage === 'downloading'
   }
 
   async init(kv: KV, testing: boolean) {
@@ -50,7 +50,11 @@ class Updater {
   }
 
   async check(manual: boolean) {
-    if (!this.#kv || ['checking', 'downloading', 'ready'].includes(this.stage)) return
+    if (!this.#kv) return
+    if (['checking', 'downloading', 'ready'].includes(this.stage)) {
+      if (manual) this.open = true      // put off with Later: Check now brings it back
+      return
+    }
     if (!manual && (!this.auto || !due(Date.now(), this.#last))) return
     if (manual) {
       this.open = true
