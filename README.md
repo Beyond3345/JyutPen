@@ -192,6 +192,9 @@ is kept in the lesson, and a new lesson keeps the choice of the previous one.
 
 ### Lessons
 
+The arrow beside Open lists recent lessons. Cmd (Ctrl on Windows) with N, O,
+S, P or comma is New, Open, Save, Generate PDF or Settings.
+
 New, Open and Save work with lesson files (`.jyutlesson`), which keep the
 text, the title, the author, the date, the students' language and all
 corrections. The lesson on screen is also kept between launches, so closing

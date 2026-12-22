@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { History, type Step } from './history.ts'
+import { History, movedRecords, type Step } from './history.ts'
 
 function editor() {
   const h = new History<string>()
@@ -47,4 +47,13 @@ test('the records of a step are kept with it until they are forgotten', () => {
   let seen: Step<string> | undefined
   h.step(true, to => (seen = to, { doc: 'y', records: new Map() }))
   assert.equal(seen?.records.size, 0)
+})
+
+test('records that move to where another was are all kept', async () => {
+  const db = new Map<string, object>([['c|a|0', { n: 1 }], ['c|b|0', { n: 2 }]])
+  for (const [k, v] of await movedRecords(async k => db.get(k), [['a', 0, 'b', 0], ['b', 0, 'c', 0]])) {
+    if (v) db.set(k, v)
+    else db.delete(k)
+  }
+  assert.deepEqual([...db], [['c|b|0', { n: 1, line: 'b', index: 0 }], ['c|c|0', { n: 2, line: 'c', index: 0 }]])
 })

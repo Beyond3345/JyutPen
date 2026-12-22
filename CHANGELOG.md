@@ -22,6 +22,10 @@ human or agent.
 
 ### Added
 
+- Recent lessons, under the arrow beside Open.
+- Cmd or Ctrl with N, O, P (Generate PDF) and comma (Settings).
+- The correction editor grows out of its character, and a corrected character
+  pulses; neither when the system asks for reduced motion.
 - Undo and redo (Cmd or Ctrl+Z, with Shift to redo) of the text and its
   corrections.
 - In Present, the eye button or H hides the readings; a click on a character

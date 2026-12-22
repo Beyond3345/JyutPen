@@ -4,6 +4,17 @@
 /** the lesson as it was before a step, and the history records the step changed, as they were */
 export type Step<D> = { doc: D; records: Map<string, unknown> }
 
+/** the writes (undefined deletes) that move correction records with their characters; all
+    are read first, as one may move to where another was */
+export async function movedRecords(get: (key: string) => Promise<object | undefined>, moves: [string, number, string, number][]) {
+  const found: [string, string, object][] = []
+  for (const [a, i, b, j] of moves) {
+    const rec = await get(`c|${a}|${i}`)
+    if (rec) found.push([`c|${a}|${i}`, `c|${b}|${j}`, { ...rec, line: b, index: j }])
+  }
+  return [...found.map(([from]): [string, object?] => [from, undefined]), ...found.map(([, to, rec]): [string, object?] => [to, rec])]
+}
+
 const LIMIT = 200
 const PAUSE = 1000 // ms: typing with no longer pause than this is undone in one step
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { store, spanKey } from '../lib/lesson.svelte'
   import { composing } from '../lib/platform'
   import { python } from '../lib/python'
@@ -27,6 +28,19 @@
   $effect(() => {
     void [e?.span.length, e?.active, e?.note, cand]
     place()
+  })
+
+  // it grows out of the character that was clicked
+  let grownFrom: Element | null = null
+  $effect(() => {
+    const anchor = e?.anchor ?? null
+    if (anchor === grownFrom || (anchor && !pop)) return
+    grownFrom = anchor
+    if (!anchor || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const a = anchor.getBoundingClientRect(), p = pop!
+    // placed first, by the effect above
+    untrack(() => (p.style.transformOrigin = `${a.left + a.width / 2 - left}px ${top < a.top ? '100%' : '0'}`))
+    p.animate([{ opacity: 0, transform: 'scale(0.85)' }, {}], { duration: 140, easing: 'ease-out' })
   })
 
   // the field of the clicked character takes the focus when the editor opens

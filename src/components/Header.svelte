@@ -7,6 +7,14 @@
 
   const mod = navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+'
   const missing = $derived(store.missing.length)
+
+  // the file names, with the folder where two are alike
+  const recent = $derived.by(() => {
+    const parts = store.recent.map(p => p.split(/[\\/]/))
+    const names = parts.map(p => p.at(-1)!.replace(/\.jyutlesson$/i, ''))
+    return names.map((name, k) => ({ path: store.recent[k],
+      label: names.indexOf(name) === names.lastIndexOf(name) ? name : `${name} (${parts[k].at(-2)})` }))
+  })
 </script>
 
 <header hidden={store.present}>
@@ -27,8 +35,19 @@
   </div>
 
   <nav aria-label="Lesson file">
-    <IconButton icon="file-plus" label="New lesson" disabled={!store.ready} onclick={() => store.newLesson()} />
-    <IconButton icon="folder-open" label="Open lesson…" disabled={!store.ready} onclick={() => store.open()} />
+    <IconButton icon="file-plus" label="New lesson ({mod}N)" disabled={!store.ready} onclick={() => store.newLesson()} />
+    <IconButton icon="folder-open" label="Open lesson… ({mod}O)" disabled={!store.ready} onclick={() => store.open()} />
+    {#if recent.length}
+      <!-- the system's own menu, opened by the arrow -->
+      <span class="recent">
+        <Icon name="chevron-right" size={13} />
+        <select aria-label="Recent lessons" title="Recent lessons" disabled={!store.ready}
+          onchange={e => { const path = e.currentTarget.value; e.currentTarget.selectedIndex = 0; store.open(path) }}>
+          <option value="" disabled selected>Recent lessons</option>
+          {#each recent as f (f.path)}<option value={f.path} title={f.path}>{f.label}</option>{/each}
+        </select>
+      </span>
+    {/if}
     <IconButton icon="save" label="Save ({mod}S)" disabled={!store.ready} onclick={() => store.save(false)} />
     <IconButton icon="save-all" label="Save as… ({mod}⇧S)" disabled={!store.ready} onclick={() => store.save(true)} />
   </nav>
@@ -40,13 +59,13 @@
       {:else}Update<span class="wide">&nbsp;{updater.update?.version}</span>{/if}
     </button>
   {/if}
-  <IconButton icon="settings" label="Settings" onclick={() => (store.settingsOpen = true)} />
+  <IconButton icon="settings" label="Settings ({mod},)" onclick={() => (store.settingsOpen = true)} />
   <button class="btn" onclick={() => (store.dialog = true)} title="The corrections of this lesson, and the export for the maintainer">
     <Icon name="list-checks" /> <span class="wide">Corrections</span>
     {#if store.correctionCount}<span class="badge">{store.correctionCount}</span>{/if}
   </button>
   <button class="btn primary" disabled={!store.ready || store.exporting} onclick={() => store.generate()}
-    title={missing ? `${missing} character(s) need a reading first` : 'Make the vocabulary list as a PDF'}>
+    title={missing ? `${missing} character(s) need a reading first` : `Make the vocabulary list as a PDF (${mod}P)`}>
     <Icon name={store.exporting ? 'loader-circle' : 'file-down'} />
     {#if store.exporting}Generating…{:else}<span><span class="wide">Generate&nbsp;</span>PDF</span>{/if}
     {#if missing}<span class="badge alert">{missing}</span>{/if}
@@ -136,6 +155,36 @@
     padding-right: 6px;
     margin-right: 2px;
     border-right: 1px solid var(--border);
+  }
+  .recent {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    color: var(--text-2);
+    border-radius: 9px;
+  }
+  .recent:hover {
+    background: var(--hover);
+  }
+  .recent:focus-within {
+    outline: 2px solid var(--focus);
+  }
+  .recent > :global(svg) {
+    rotate: 90deg;
+  }
+  .recent select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  @media (pointer: coarse) {
+    .recent {
+      width: 44px;
+    }
   }
   @media (max-width: 900px) {
     /* out of sight, but still read out */

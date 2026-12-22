@@ -7,7 +7,7 @@ import { python, startPython } from './python'
 import { TAURI, kv, appVersion, commands, askSaveDiscard, askClearHistory, setFullscreen, onLeaveFullscreen, loadFont, systemFont, type KV } from './platform'
 import type { Font, Item, Kind, Lesson, PdfOption, Row } from './types'
 import { initialSpan, localDay, spanKey, widened } from './positions'
-import { History, type Step } from './history'
+import { History, movedRecords, type Step } from './history'
 import fontList from '../../py/fonts.json'
 import { updater } from './update.svelte'
 
@@ -77,6 +77,10 @@ class Store {
   installed = $state<Record<string, boolean>>({})
   toast = $state<{ text: string; error: boolean } | null>(null)
   flash = $state<number[]>([])
+  /** the characters of the correction just made, as "row:index", which pulse */
+  landed = $state<string[]>([])
+  /** the lesson files last opened or saved, newest first */
+  recent = $state<string[]>([])
   /** Present with the readings hidden, and the characters whose reading was asked for */
   quiz = $state(false)
   shown = $state<Record<string, boolean>>({})
@@ -124,6 +128,7 @@ class Store {
     this.#db = await kv('corrections.json')
     this.lesson = { ...blank(null), ...((await settings.get<Lesson>('draft')) ?? {}), format: 2 }
     this.path = (await settings.get<string>('path')) ?? null
+    this.recent = (await settings.get<string[]>('recent')) ?? []
     this.dirty = (await settings.get<boolean>('dirty')) ?? false
     this.pending = (await settings.get<string | null>('pending')) ?? null
     this.#settings = settings           // from here on typing is kept: the draft is read
@@ -349,28 +354,34 @@ class Store {
     // a change that drops corrections is a step of its own
     const step = this.#history.push(this.#doc(), res.lost ? undefined : performance.now())
     this.lesson = res.lesson
-    for (const [a, i, b, j] of res.moves) this.#moveRecord(step, a, i, b, j)
+    this.#moveRecords(step, res.moves)
     if (res.lost) this.notify(`${res.lost} correction(s) no longer apply, as the text they were on was replaced or removed.`, false, true)
     this.changed()
   }
 
-  /** sets or (undefined) deletes a correction record, keeping what it was for the step's Undo */
-  #record(step: Step<Doc>, key: string, value: unknown) {
-    this.#records = this.#records.then(async () => {
-      if (!step.records.has(key)) step.records.set(key, await this.#db.get(key))
-      if (value === undefined) await this.#db.delete(key)
-      else await this.#db.set(key, value)
-    }).catch(e => this.notify(`The record of corrections could not be written: ${e}`, true))
+  /** the reads and writes of the correction records, one job after another */
+  #queue(job: () => Promise<void>) {
+    this.#records = this.#records.then(job)
+      .catch(e => this.notify(`The record of corrections could not be written: ${e}`, true))
     return this.#records
   }
 
-  /** the record of a correction follows its character to the line it is on now */
-  #moveRecord(step: Step<Doc>, a: string, i: number, b: string, j: number) {
-    this.#records = this.#records.then(async () => {
-      const rec = await this.#db.get<Record<string, unknown>>(`c|${a}|${i}`)
-      if (!rec) return
-      this.#record(step, `c|${a}|${i}`, undefined)
-      this.#record(step, `c|${b}|${j}`, { ...rec, line: b, index: j })
+  /** sets or (undefined) deletes a record, keeping what it was for the step's Undo; only inside #queue */
+  async #put(step: Step<Doc>, key: string, value: unknown) {
+    if (!step.records.has(key)) step.records.set(key, await this.#db.get(key))
+    if (value === undefined) await this.#db.delete(key)
+    else await this.#db.set(key, value)
+  }
+
+  #record(step: Step<Doc>, key: string, value: unknown) {
+    return this.#queue(() => this.#put(step, key, value))
+  }
+
+  /** the records of corrections follow their characters to the lines they are on now */
+  #moveRecords(step: Step<Doc>, moves: [string, number, string, number][]) {
+    if (!moves.length) return
+    this.#queue(async () => {
+      for (const [key, value] of await movedRecords(k => this.#db.get<object>(k), moves)) await this.#put(step, key, value)
     })
   }
 
@@ -504,6 +515,8 @@ class Store {
     }
     this.closeEditor()
     this.changed()
+    this.landed = span.map(p => `${r}:${p}`)
+    setTimeout(() => (this.landed = []), 300)
     // briefly mark the other rows whose readings this changed
     this.flash = this.rows.flatMap((x, k) => {
       const old = before[k]
@@ -628,6 +641,7 @@ class Store {
     }
     if (!saved) return false
     this.path = saved
+    this.#remember(saved)
     // what was typed since is not in the file
     this.dirty = this.#contents() !== contents
     this.#saveDraft()
@@ -657,12 +671,20 @@ class Store {
     if (!this.saving && (await this.#mayDiscard())) this.#replace(blank(this.lesson), null)
   }
 
-  async open() {
+  #remember(path: string, keep = true) {
+    this.recent = [...(keep ? [path] : []), ...this.recent.filter(p => p !== path)].slice(0, 6)
+    this.#settings.set('recent', $state.snapshot(this.recent))
+  }
+
+  /** a lesson file chosen in a dialog, or the recent one at `path` */
+  async open(path?: string) {
     if (!TAURI || !this.ready || this.saving || !(await this.#mayDiscard())) return
     let file: [string, string] | null
     try {
-      file = await commands.openLesson()
+      file = await commands.openLesson(path ?? null)
     } catch (e) {
+      // moved or deleted since
+      if (path) this.#remember(path, false)
       return this.notify(`The file could not be read: ${e}`, true)
     }
     if (!file) return
@@ -672,6 +694,7 @@ class Store {
       // a font may have been installed since the app started
       await this.checkInstalled()
       this.#replace({ ...blank(this.lesson), ...res.lesson }, file[0])
+      this.#remember(file[0])
       if (res.dropped.length) this.notify(`Opened; dropped invalid corrections: ${res.dropped.join(', ')}`, false, true)
       else this.notify(`Opened ${file[0]}`)
       this.#warnNotInstalled()

@@ -53,7 +53,7 @@
 {#snippet char(p: number)}{@const it = row.items[p]}<span class="char" role="button" tabindex="-1"
   data-row={r} data-i={p} class:missing={!it.r} class:word={!!it.r && it.src === 'word'}
   class:spot={!!it.r && it.src === 'spot'} class:guess={!!it.r && it.src === 'auto' && it.type === 'm'}
-  class:hide={store.quiz && !store.shown[`${r}:${p}`]} class:replaced={!!it.printedIn} class:noglyph={!!it.nofont && !it.printedIn} title={about(it)}
+  class:landed={store.landed.includes(`${r}:${p}`)} class:hide={store.quiz && !store.shown[`${r}:${p}`]} class:replaced={!!it.printedIn} class:noglyph={!!it.nofont && !it.printedIn} title={about(it)}
   onclick={e => open(e, p)} onkeydown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e, p) } }}
   ><ruby>{it.c}<rt>{@render reading(it.r)}</rt></ruby></span>{/snippet}
 
@@ -124,6 +124,16 @@
   }
   .char:hover {
     background: var(--correct-soft);
+  }
+  /* a small pulse where a correction landed */
+  .char.landed {
+    display: inline-block;
+    animation: land 0.25s ease-out;
+  }
+  @keyframes land {
+    50% {
+      transform: scale(1.18);
+    }
   }
   rt {
     font-family: var(--font-jyutping);

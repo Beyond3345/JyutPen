@@ -27,6 +27,8 @@
   })
   $effect(() => void useFont('--jyutping-font', fontById(store.lesson.jyutpingFont)))
 
+  const mac = navigator.platform.startsWith('Mac')
+
   function onkeydown(e: KeyboardEvent) {
     if (composing(e)) return
     if (e.key === 'Escape') {
@@ -34,6 +36,8 @@
       else if (store.present) store.setPresent(false)
     }
     const key = e.key.toLowerCase()
+    // behind an open dialog and in Present a change would not be seen, or not expected
+    const away = store.present || !!document.querySelector('dialog[open]')
     if ((e.metaKey || e.ctrlKey) && key === 's') {
       e.preventDefault()
       store.save(e.shiftKey)
@@ -41,8 +45,19 @@
     // a one-line field keeps its own undo; the lesson text and its corrections have this one
     if ((e.metaKey || e.ctrlKey) && (key === 'z' || key === 'y') && !(e.target instanceof HTMLInputElement)) {
       e.preventDefault()
+      if (away) return
       if (key === 'y' || e.shiftKey) store.redo()
       else store.undo()
+    }
+    // on a Mac, Ctrl+N, O and P move about in the text, so only Cmd counts there
+    if ((mac ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey && ['n', 'o', 'p', ','].includes(key)) {
+      e.preventDefault()
+      if (away || e.repeat) return
+      if (key === ',') store.settingsOpen = true
+      else if (!store.ready) return
+      else if (key === 'n') store.newLesson()
+      else if (key === 'o') store.open()
+      else if (!store.exporting) store.generate()
     }
     if (store.present && key === 'h' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) store.setQuiz(!store.quiz)
   }

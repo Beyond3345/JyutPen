@@ -90,6 +90,10 @@ fn guard_store(path: &Path) {
 /// The largest lesson file that is read; a long lesson has some 100 kB.
 const MAX_LESSON: u64 = 16 << 20;
 
+fn is_lesson(path: &str) -> bool {
+    path.to_lowercase().ends_with(".jyutlesson")
+}
+
 fn read_lesson(path: &Path) -> Result<String, String> {
     let mut text = String::new();
     fs::File::open(path).map_err(err)?.take(MAX_LESSON + 1).read_to_string(&mut text).map_err(err)?;
@@ -434,18 +438,24 @@ fn fits_screen(window: &WebviewWindow) -> (bool, String) {
     (fits, how)
 }
 
+/// Reads the recent lesson at `path`, or one chosen in a dialog. Only .jyutlesson
+/// files are read by path.
 #[tauri::command]
-async fn open_lesson(app: AppHandle, window: WebviewWindow) -> Result<Option<(String, String)>, String> {
-    let Some(path) = app
-        .dialog()
-        .file()
-        .set_parent(&window)
-        .add_filter("Lesson", &["jyutlesson"])
-        .blocking_pick_file()
-    else {
-        return Ok(None);
+async fn open_lesson(app: AppHandle, window: WebviewWindow, path: Option<String>) -> Result<Option<(String, String)>, String> {
+    let path = match path {
+        Some(p) if is_lesson(&p) => PathBuf::from(p),
+        Some(_) => return Err("it is not a lesson file".into()),
+        None => match app
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter("Lesson", &["jyutlesson"])
+            .blocking_pick_file()
+        {
+            Some(p) => p.into_path().map_err(err)?,
+            None => return Ok(None),
+        },
     };
-    let path = path.into_path().map_err(err)?;
     let text = read_lesson(&path)?;
     Ok(Some((path.display().to_string(), text)))
 }
@@ -460,7 +470,7 @@ async fn save_lesson(
     name: String,
     path: Option<String>,
 ) -> Result<Option<String>, String> {
-    let known = path.filter(|p| p.to_lowercase().ends_with(".jyutlesson"));
+    let known = path.filter(|p| is_lesson(p));
     let dest = match known {
         Some(p) => PathBuf::from(p),
         None => match app
