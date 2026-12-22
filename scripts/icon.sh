@@ -3,13 +3,16 @@
 # which the app bundle carries for macOS 26 and later (its light, dark, tinted and clear
 # looks), and exports it for everything else: the .icns of older macOS, the Windows .ico
 # and the PNGs, made by `tauri icon` from the light icon on the 1024 px grid of macOS
-# icons (824 px with a 100 px margin). Needs Xcode 26 or later and Icon Composer (on its own or inside Xcode).
+# icons (824 px with a 100 px margin). Needs Xcode 26 or later, Icon Composer (on its own
+# or inside Xcode) and Python with Pillow.
 # The builds take Assets.car as it is: actool's server fails ("failed to run actool",
 # "Bad file descriptor") when Tauri is the program that starts it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-IC=$(ls "/Applications/Icon Composer.app/Contents/Executables/ictool" \
-  "/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" 2>/dev/null | head -1)
+IC="/Applications/Icon Composer.app/Contents/Executables/ictool"
+[ -x "$IC" ] || IC="/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool"
+[ -x "$IC" ] || { echo "icon: Icon Composer is not installed" >&2; exit 1; }
+python3 -c 'import PIL' 2> /dev/null || { echo "icon: python3 needs Pillow (pip install pillow)" >&2; exit 1; }
 icons=src-tauri/icons
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -33,6 +36,6 @@ canvas = Image.new('RGBA', (1024, 1024))
 canvas.alpha_composite(Image.open(sys.argv[1]).convert('RGBA'), (100, 100))
 canvas.save(sys.argv[2])
 EOF
-npx tauri icon $icons/icon-source.png -o $icons > /dev/null 2>&1
+npx tauri icon $icons/icon-source.png -o $icons > /dev/null
 rm -rf $icons/android $icons/ios
 echo "icon: $icons/Assets.car, $icons/icon-source.png and the icons made from it"
