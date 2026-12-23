@@ -98,7 +98,9 @@ human or agent.
 - `scripts/icon.sh` works with one copy of Icon Composer and says what is
   missing.
 - macOS: the keyboard works again as soon as Present or full screen ends; no key
-  reached the page until a click in the window.
+  reached the page until a click in the window. Esc ends Present only once: at
+  times the window went back into full screen and stayed there. In full screen,
+  Esc in the correction editor or a dialog closes only that.
 - Undo and Redo of the Edit menu do the same as the keys, also after a
   correction. The title, the author, the date and the fields of the correction
   editor each have an undo of their own, which no longer reaches into the lesson

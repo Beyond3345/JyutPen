@@ -64,8 +64,15 @@
 
   function onkeydown(e: KeyboardEvent) {
     if (composing(e)) return
+    // An Escape used here must not go on to macOS, which leaves full screen by it: after
+    // Present the window went back in, as both switched it. WebKit passes on the one that
+    // closes a dialog too, so that is done here (the last one open is in front).
     if (e.key === 'Escape') {
-      if (store.editor) store.closeEditor()
+      const dialog = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1)
+      if (e.repeat || dialog || store.editor || store.present) e.preventDefault()
+      if (e.repeat) return
+      if (dialog) dialog.close()
+      else if (store.editor) store.closeEditor()
       else if (store.present) store.setPresent(false)
     }
     const key = e.key.toLowerCase()
