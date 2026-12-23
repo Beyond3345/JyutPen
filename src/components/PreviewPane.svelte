@@ -5,6 +5,47 @@
   import PreviewRow from './PreviewRow.svelte'
 
   const empty = $derived(!store.lesson.text.trim())
+
+  // the preview is one stop for Tab: it goes to the character used last, and the
+  // arrow keys, Home and End move among the characters and the kinds of the rows
+  const STOPS = '.char, .tag'
+  let rows: HTMLElement
+  let last: HTMLElement | null = null
+  let inside = $state(false)
+  // offsetParent: Present hides the kinds
+  const stops = (row: Element | null) => [...(row?.querySelectorAll<HTMLElement>(STOPS) ?? [])].filter(x => x.offsetParent)
+
+  function onfocusin(e: FocusEvent) {
+    const stop = (e.target as Element).closest<HTMLElement>(STOPS)
+    inside = !!stop
+    if (stop) last = stop
+    else if (rows.matches(':focus-visible')) (last?.isConnected ? last : rows.querySelector<HTMLElement>(STOPS))?.focus()
+    // a click beside the text: the pane keeps no focus, or the next key would draw its frame
+    else rows.blur()
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    const stop = (e.target as Element).closest<HTMLElement>(STOPS)
+    if (!stop || e.metaKey || e.ctrlKey || e.altKey) return
+    const row = stop.closest('.row')!, line = stops(row), k = line.indexOf(stop)
+    const beside = (up: boolean) => {
+      let r: Element | null = row
+      do r = up ? r.previousElementSibling : r.nextElementSibling
+      while (r && !r.querySelector(STOPS))
+      return stops(r)
+    }
+    let to: HTMLElement | undefined
+    if (e.key === 'ArrowLeft') to = line[k - 1] ?? beside(true).at(-1)
+    else if (e.key === 'ArrowRight') to = line[k + 1] ?? beside(false)[0]
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const other = beside(e.key === 'ArrowUp')
+      to = other[Math.min(k, other.length - 1)]
+    } else if (e.key === 'Home') to = line[0]
+    else if (e.key === 'End') to = line.at(-1)
+    else return
+    e.preventDefault()
+    to?.focus()
+  }
 </script>
 
 <section aria-label="Preview" lang="zh-HK" style:--size="{store.size}px">
@@ -16,14 +57,23 @@
       <IconButton icon="plus" label="Larger text" onclick={() => store.setSize(store.size + 4)} />
       <IconButton icon="presentation" label="Present (Esc to leave)" onclick={() => store.setPresent(true)} />
     </div>
+  {:else}
+    <div class="leave">
+      <IconButton icon={store.quiz ? 'eye' : 'eye-off'} label={store.quiz ? 'Show all readings (H)' : 'Hide the readings (H)'}
+        onclick={() => store.setQuiz(!store.quiz)} />
+      <IconButton icon="x" label="Leave Present (Esc)" onclick={() => store.setPresent(false)} />
+    </div>
   {/if}
 
-  <div class="rows">
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  <div class="rows" bind:this={rows} role="group" aria-label="Characters; the arrow keys move among them"
+    tabindex={inside ? -1 : 0} {onfocusin} onfocusout={() => (inside = false)} {onkeydown}>
     {#if store.loadError}
       <div class="state error" role="alert">
         <Icon name="triangle-alert" size={22} />
         <p><strong>The dictionary could not be loaded.</strong></p>
         <p>{store.loadError}</p>
+        <button class="btn" onclick={() => store.retry()}>Try again</button>
         <p>The app needs macOS 13.3 or later, or an up-to-date Microsoft Edge WebView2 on Windows.</p>
       </div>
     {:else if !store.ready}
@@ -55,6 +105,18 @@
     padding: 8px 12px 0 28px;
     flex-wrap: nowrap;
   }
+  .leave {
+    position: fixed;
+    top: 8px;
+    right: 20px;
+    z-index: 5;
+    display: flex;
+    gap: 8px;
+  }
+  .leave :global(.btn) {
+    width: 44px;
+    height: 44px;
+  }
   .grow {
     flex: 1;
   }
@@ -76,6 +138,9 @@
   .state p {
     margin: 2px 0;
     max-width: 420px;
+  }
+  .state .btn {
+    margin: 10px 0;
   }
   .state.error {
     color: var(--missing);

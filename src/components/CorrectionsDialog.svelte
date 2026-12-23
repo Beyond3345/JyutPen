@@ -2,13 +2,13 @@
   import { store } from '../lib/lesson.svelte'
   import { TAURI } from '../lib/platform'
   import Icon from './Icon.svelte'
+  import Toast from './Toast.svelte'
 
   let dlg: HTMLDialogElement | undefined = $state()
   let records = $state(0)
 
   const words = $derived(Object.entries(store.lesson.words))
-  const spots = $derived(Object.entries(store.lesson.spots).flatMap(([line, marks]) =>
-    Object.entries(marks).map(([i, value]) => ({ line, i, value, char: [...line][Number(i)] ?? '?' }))))
+  const spots = $derived(store.corrections)
 
   const count = async () => (records = await store.recordCount())
 
@@ -65,6 +65,7 @@
       Export all corrections ({records})…
     </button>
   </footer>
+  <Toast dialog="corrections" />
 </dialog>
 
 <style>

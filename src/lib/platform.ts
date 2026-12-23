@@ -20,7 +20,19 @@ export type KV = {
   save(): Promise<void>
 }
 
-export async function kv(name: string): Promise<KV> {
+/** memory: for the self-test, which may run beside an open app: the store plugin writes every
+    file it has loaded when the app ends, over what the open app stored meanwhile */
+export async function kv(name: string, memory: boolean): Promise<KV> {
+  if (memory) {
+    const m = new Map<string, unknown>()
+    return {
+      async get<T>(k: string) { return m.get(k) as T | undefined },
+      async set(k, v) { m.set(k, v) },
+      async delete(k) { return m.delete(k) },
+      async entries<T>() { return [...m] as [string, T][] },
+      async save() {},
+    }
+  }
   if (TAURI) return (await load(name, { autoSave: 300 })) as unknown as KV
   const key = (k: string) => `${name}:${k}`
   return {
@@ -42,8 +54,8 @@ const fontRef = (f: Font) => ({ postscript: f.postscript, hint: f.hint, file: f.
 export const commands = {
   /** fonts: the installed fonts the TeX source uses, copied next to it to compile */
   exportPdf: (tex: string, name: string, fonts: Font[]) =>
-    invoke<{ path: string | null; missing: string[] }>('export_pdf', { tex, name, fonts: fonts.map(fontRef) }),
-  openLesson: () => invoke<[string, string] | null>('open_lesson'),
+    invoke<{ path: string | null; missing: string[]; cut: boolean }>('export_pdf', { tex, name, fonts: fonts.map(fontRef) }),
+  openLesson: (path: string | null) => invoke<[string, string] | null>('open_lesson', { path }),
   saveLesson: (contents: string, name: string, path: string | null) =>
     invoke<string | null>('save_lesson', { contents, name, path }),
   exportCorrections: (contents: string, name: string) =>
@@ -53,7 +65,9 @@ export const commands = {
   /** why this copy cannot replace itself with an update, or null */
   updateBlocked: () => invoke<string | null>('update_blocked'),
   openReleasePage: () => (TAURI ? invoke('open_release_page') : Promise.resolve(window.open('https://github.com/Beyond3345/JyutPen/releases/latest'))),
+  openLicences: () => (TAURI ? invoke('open_licences') : Promise.resolve()),
   selfTest: () => (TAURI ? invoke<boolean>('self_test') : Promise.resolve(false)),
+  selfTestStep: (step: string) => invoke('self_test_step', { step }),
   /** jobs: the TeX sources to compile, each with the installed fonts it uses; null when the test failed */
   selfTestDone: (report: string, jobs: { tex: string; fonts: Font[] }[] | null) =>
     invoke('self_test_done', { report, jobs: jobs?.map(j => ({ tex: j.tex, fonts: j.fonts.map(fontRef) })) ?? null }),
@@ -84,6 +98,18 @@ export function setWindowTitle(title: string) {
 
 export async function setFullscreen(on: boolean) {
   if (TAURI) await getCurrentWindow().setFullscreen(on)
+}
+
+/** calls back when the window has left full screen, also by the system's own button */
+export async function onLeaveFullscreen(done: () => void) {
+  if (!TAURI) return
+  const w = getCurrentWindow()
+  await w.onResized(async () => { if (!(await w.isFullscreen())) done() })
+}
+
+/** calls back for Undo (true) and Redo (false) of the Edit menu of macOS (edit_menu in main.rs) */
+export async function onMenuUndo(undo: (back: boolean) => void) {
+  if (TAURI) await getCurrentWindow().listen<boolean>('undo', e => undo(e.payload))
 }
 
 const faces = new Map<string, Promise<boolean>>()
@@ -126,3 +152,6 @@ export async function systemFont(font: Font) {
   if (!TAURI) return null
   return invoke<{ path: string; ranges: [number, number][] } | null>('system_font', { postscript: font.postscript, hint: font.hint })
 }
+
+/** a key that only drives an input method; WebKit reports the Enter that commits one as key code 229 */
+export const composing = (e: KeyboardEvent) => e.isComposing || e.keyCode === 229

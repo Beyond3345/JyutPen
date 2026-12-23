@@ -3,13 +3,14 @@
 The UI passes a lesson as JSON and gets JSON back (render, candidates, check,
 clean, migrate) or the LaTeX source of the vocabulary list (make_tex).
 Corrections are applied on top of xjyutping's segmentation and never change
-it: a word correction replaces the readings of every occurrence of the word
-that starts and ends on segment boundaries, and a spot correction replaces the
-reading of one lone character in one line.
+it: a spot correction replaces the reading at one place of one line. Lessons
+saved before 2.0.0 hold word corrections, which covered every occurrence of the
+word on segment boundaries; localize and clean turn them into spots.
 """
 import bisect
 import datetime
 import functools
+import itertools
 import json
 import os
 import re
@@ -20,7 +21,7 @@ from pathlib import Path
 import xjyutping
 from xjyutping import Jyutping
 
-SYL = re.compile(r'^[a-z]+[1-6]$')
+SYL = re.compile(r'[a-z]+[1-6]\Z')  # not $, which lets a newline follow
 SENTENCE_PUNCT = set('，。！？；：…,.!?;:')
 PARENS = re.compile(r'（[^）]*）|\([^)]*\)')
 INVISIBLE = dict.fromkeys(map(ord, '\u200b\u200c\u200d\ufeff\r'), None)
@@ -42,10 +43,11 @@ def _lines(text):
 
 
 @functools.cache
-def _known_syllables():
+def _known_syllables(lazy=False):
     data = Path(xjyutping.DATA_DIR)
-    return {s for name in ('chars.tsv', 'words.tsv')
-            for s in re.findall(r'\b[a-z]+[1-6]\b', (data / name).read_text(encoding='utf8'))}
+    known = {s for name in ('chars.tsv', 'words.tsv')
+             for s in re.findall(r'\b[a-z]+[1-6]\b', (data / name).read_text(encoding='utf8'))}
+    return known | {xjyutping._lazy(s, lazy) for s in known} if lazy else known
 
 
 # the fonts the teacher chooses from (py/fonts.json): a Chinese font for the
@@ -154,6 +156,13 @@ def _scripts(lines, script):
     return out[:len(lines)]
 
 
+@functools.lru_cache(maxsize=4096)
+def _analyse(line, script, lazy):
+    """The readings and segments of a line, kept so that a keystroke reads only
+    the line it changed; do not modify them."""
+    return _j.annotate(line, lazy=lazy, script=script), _j.segment(line, lazy=lazy, script=script)
+
+
 def _read_line(line, words, spots, script='traditional', lazy=False):
     """Per code point of one line: the automatic reading and its segment, then
     the word and spot corrections of the lesson (spot > word > automatic).  A
@@ -161,8 +170,7 @@ def _read_line(line, words, spots, script='traditional', lazy=False):
     saves every correction as spots since 2.0.0, so that a word corrected in
     one place keeps its reading elsewhere.  'words' are the lesson-wide word
     corrections of lessons saved before that."""
-    ann = _j.annotate(line, lazy=lazy, script=script)
-    segs = _j.segment(line, lazy=lazy, script=script)
+    ann, segs = _analyse(line, script, lazy)
     positions = [i for i, (_, r) in enumerate(ann) if r is not None]
     seg_pos, seg_of, k = [], {}, 0
     for n, s in enumerate(segs):
@@ -229,6 +237,7 @@ def _rows(lesson):
     is not printed, so it lacks nothing."""
     words, spots, kinds = lesson.get('words', {}), lesson.get('spots', {}), lesson.get('kinds', {})
     fonts = _fonts(lesson)
+    lacking = functools.cache(lambda ch, jyutping=False: _lacking(ch, fonts, jyutping))
     reading = _reading(lesson)
     lines = _lines(lesson.get('text', ''))
     rows, seen = [], set()
@@ -239,8 +248,8 @@ def _rows(lesson):
         kind = kinds.get(line, auto) if has_cjk else None
         for it in items:
             # the tables also write the line's other characters in the Jyutping column
-            lack = has_cjk and (_lacking(it['c'], fonts) or kind != 'sentence' and not it['cjk']
-                                and _lacking(JYUTPING_PUNCT.get(it['c'], it['c'])[0], fonts, True))
+            lack = has_cjk and (lacking(it['c']) or kind != 'sentence' and not it['cjk']
+                                and lacking(JYUTPING_PUNCT.get(it['c'], it['c'])[0], True))
             it['nofont'], it['printedIn'] = lack or (None, None)
         rows.append({'line': line, 'items': items, 'segs': seg_pos, 'cjk': has_cjk,
                      'auto': auto, 'kind': kind, 'duplicate': has_cjk and line in seen})
@@ -276,9 +285,10 @@ def candidates(lesson_json, row, i):
                        'all': list(dict.fromkeys(s for s in found if SYL.match(s)))}, ensure_ascii=False)
 
 
-def check(s):
-    s = s.strip().lower()
-    return json.dumps({'value': s, 'valid': bool(SYL.match(s)), 'known': s in _known_syllables()})
+def check(s, lazy='off'):
+    """A typed syllable; with lazy sounds on, their forms (o5 for ngo5) are known too."""
+    s = unicodedata.normalize('NFKC', s).strip().lower()  # full-width letters of a Chinese input method
+    return json.dumps({'value': s, 'valid': bool(SYL.match(s)), 'known': s in _known_syllables(LAZY.get(lazy, False))})
 
 
 def _localize(lesson):
@@ -300,11 +310,19 @@ def localize(lesson_json):
     return json.dumps(_localize(json.loads(lesson_json)), ensure_ascii=False)
 
 
+# The format of the lesson files. In 2 (JyutPen 2.0.0, which still wrote 1) every
+# correction is a spot; the word corrections of 1 are turned into spots.
+FORMAT = 2
+
+
 def clean(lesson_json):
-    """A lesson read from a file, keeping only well-formed corrections."""
-    lesson = json.loads(lesson_json)
+    """A lesson read from a file, keeping only well-formed corrections; {'newer':
+    True} for a format this version does not know, of which Save would lose parts."""
+    lesson = json.loads(lesson_json.removeprefix('\ufeff'))
     if not isinstance(lesson, dict):
         raise ValueError('not a lesson')
+    if isinstance(lesson.get('format'), (int, float)) and lesson['format'] > FORMAT:
+        return json.dumps({'newer': True})
     part = lambda name: lesson.get(name) if isinstance(lesson.get(name), dict) else {}
     dropped = []
     words = {}
@@ -328,7 +346,7 @@ def clean(lesson_json):
         if good:
             spots[line] = good
     kinds = {k: v for k, v in part('kinds').items() if v in ('char', 'word', 'sentence')}
-    lesson.update(words=words, spots=spots, kinds=kinds, audience=_audience(lesson),
+    lesson.update(format=FORMAT, words=words, spots=spots, kinds=kinds, audience=_audience(lesson),
                   toneChart=lesson.get('toneChart') is True, **_options(lesson), **_fonts(lesson),
                   **_reading(lesson))
     for field in ('title', 'author', 'date', 'text'):
@@ -336,37 +354,65 @@ def clean(lesson_json):
     return json.dumps({'lesson': _localize(lesson), 'dropped': dropped}, ensure_ascii=False)
 
 
-def migrate(lesson_json, old_text):
-    """Carry the spots and kind of the one line that was edited over to its new
-    text: positions before the change stay, positions after it shift, and those
-    inside the edited part are dropped (counted in 'lost')."""
+def migrate(lesson_json, old_text, before_caret=None):
+    """Carry the spots and kinds of edited lines over to the new text. An edit
+    replaces one stretch of the text, over any number of lines: the characters
+    before and after it keep their corrections, on whatever line they are now,
+    and those of the characters it replaced are dropped (counted in 'lost'). A
+    line removed whole keeps its entry until the lesson is saved, so that it
+    has its corrections again when it is pasted elsewhere or undone.
+    before_caret, the new text up to the caret, tells which of several equal
+    characters was typed or deleted (行 before or after the 行 of 行人)."""
     lesson = json.loads(lesson_json)
     old, new = _lines(old_text), _lines(lesson.get('text', ''))
-    lost, moves = 0, []
-    if len(old) == len(new):
-        changed = [(a, b) for a, b in zip(old, new) if a != b]
-        if len(changed) == 1:
-            a, b = changed[0]
-            pre = len(os.path.commonprefix([a, b]))
-            suf = len(os.path.commonprefix([a[pre:][::-1], b[pre:][::-1]]))
-            spots = lesson.get('spots', {})
-            # an edit that makes the line equal to another keeps that line's own corrections
-            alone = new.count(b) == 1
-            if a in spots and a not in new and alone:
-                moved = {}
-                for i, s in spots.pop(a).items():
-                    i = int(i)
-                    j = i if i < pre else i + len(b) - len(a) if i >= len(a) - suf else None
-                    if j is None:
-                        lost += 1
-                    else:
-                        moved[str(j)] = s
-                        moves.append([a, i, b, j])
-                if moved:
-                    spots[b] = moved
-            kinds = lesson.get('kinds', {})
-            if a in kinds and a not in new and alone:
-                kinds[b] = kinds.pop(a)
+    a, b = '\n'.join(old), '\n'.join(new)
+    pre = len(os.path.commonprefix([a, b]))
+    suf = len(os.path.commonprefix([a[::-1], b[::-1]]))
+    starts = list(itertools.accumulate((len(line) + 1 for line in new), initial=0))
+    shorter = min(len(a), len(b))
+    if pre + suf > shorter:
+        # the edit fits at several places: the one that ends at the caret, else the last
+        if before_caret is not None:
+            head = _lines(before_caret + '|')   # the mark keeps the spaces before the caret
+            k = len(head) - 1
+            caret = starts[k] + min(len(head[k]) - 1, len(new[k]))
+            pre = max(shorter - suf, min(caret - (len(b) - shorter), pre))
+        suf = shorter - pre
+    before, gone = set(old), set(old) - set(new)
+
+    def place(p):
+        # the new line and position of character p of the old text, None if it was
+        # replaced; a line of the old text keeps its own corrections
+        if pre <= p < len(a) - suf:
+            return None
+        q = p if p < pre else p + len(b) - len(a)
+        k = bisect.bisect_right(starts, q) - 1
+        return (new[k], q - starts[k]) if new[k] not in before else None
+
+    spots, kinds = lesson.setdefault('spots', {}), lesson.setdefault('kinds', {})
+    new_spots, new_kinds, moves, moved, start = {}, {}, [], set(), 0
+    for line in old:
+        if line in spots or line in kinds:
+            to = [place(start + i) for i in range(len(line))]
+            for t in filter(None, to):
+                moved.add(line)
+                if line in kinds:
+                    new_kinds.setdefault(t[0], kinds[line])
+            for i, s in spots.get(line, {}).items():
+                t = to[int(i)] if int(i) < len(to) else None
+                if t:
+                    new_spots.setdefault(t[0], {})[str(t[1])] = s
+                    # beside an identical line that stays, the correction is copied, not moved
+                    if line in gone:
+                        moves.append([line, int(i), *t])
+        start += len(line) + 1
+    kept = {(line, i) for line, i, *_ in moves}
+    lost = sum((line, int(i)) not in kept for line in gone for i in spots.get(line, ()))
+    for line in gone & moved:
+        spots.pop(line, None)
+        kinds.pop(line, None)
+    spots.update(new_spots)
+    kinds.update(new_kinds)
     return json.dumps({'lesson': lesson, 'lost': lost, 'moves': moves}, ensure_ascii=False)
 
 
@@ -462,11 +508,22 @@ JYUTPING
 \usepackage{setspace}
 \usepackage{array}
 \usepackage{longtable}
+\usepackage{etoolbox}
+% longtable ends its pages (in two places) with glue that shrinks without limit, so TeX
+% says nothing of a row taller than the page. Shrinking only by the depth that a page may
+% have below its last line, the log has the "Overfull \vbox" that the app looks for.
+\makeatletter
+\@tfor\next:=12\do{\patchcmd\LT@output{\copy\LT@foot\vss}{\copy\LT@foot\vskip\z@\@minus\maxdepth}{}{\errmessage{longtable has changed}}}
+\makeatother
 \usepackage{xjyutping}
 \setstretch{1.5}
 \pagestyle{plain}
 \tracinglostchars=1
 \renewcommand\arraystretch{1.6}
+% a sentence with its lines stays on one page, unless it is longer than a page
+\newenvironment{sentence}
+  {\par\setbox0=\vbox\bgroup\setlength\parindent{0pt}\setlength\parskip{0pt}\raggedright}
+  {\par\egroup\ifdim\dimexpr\ht0+\dp0\relax>\textheight\unvbox0 \else\noindent\box0 \fi\par\vspace{6mm}}
 """
 # Evenly spaced: every character as wide as the widest Jyutping of the lesson,
 # as xjyutping's width=auto does for a block, which \xjyutping{..}{..} lacks.
@@ -544,16 +601,16 @@ def _jyutping_cell(items):
 def _sentence(row, text, audience):
     """A sentence with its Jyutping above the characters and, under it, lines
     for the students' translation or notes: one line per 15 characters, at most
-    three. Each sentence stays on one page."""
+    three. Each sentence stays on one page if it fits on one."""
     syls = ' '.join(it['r'] for it in row['items'] if it['cjk'])
     lines = min(3, 1 + sum(it['cjk'] for it in row['items']) // 15)
     label = text['blank'] + (':' if audience == 'en' else '：')
     return '\n'.join(
-        [r'\noindent\begin{minipage}{\linewidth}\raggedright',
+        [r'\begin{sentence}',
          rf'{{\Large\xjyutping{{{escape(row["line"])}}}{{{syls}}}\par}}',
          rf'\vspace{{3mm}}\noindent{{\small {label}}}\enspace\hrulefill\par']
         + [r'\vspace{5mm}\noindent\hrulefill\par'] * (lines - 1)
-        + [r'\end{minipage}\par\vspace{6mm}', ''])
+        + [r'\end{sentence}', ''])
 
 
 def make_tex(lesson_json):

@@ -18,6 +18,103 @@ human or agent.
 
 # Part I: Releases
 
+## [2.2.0] - 2026-12-23
+
+### Changed
+
+- Readings from xjyutping-tex 2.0.2 and xjyutping-py 2.1.0: 行 "shop" is hong2
+  in 金行, 錶行, 米行 and others, 將 "general" zoeng3 in 海軍上將, 零 leng4 in
+  十零個, 呢趟 ni1 tong3, and single words such as 房門 fong2 mun4. Characters
+  copied from a PDF as radicals or compatibility forms are read too.
+
+### Added
+
+- Recent lessons, under the arrow beside Open.
+- Cmd or Ctrl with N, O, P (Generate PDF) and comma (Settings).
+- The correction editor grows out of its character, and a corrected character
+  pulses; neither when the system asks for reduced motion.
+- Undo and redo (Cmd or Ctrl+Z, with Shift to redo) of the text and its
+  corrections.
+- In Present, the eye button or H hides the readings; a click on a character
+  shows its own.
+
+### Fixed
+
+- The name of the exported corrections carries the local date, not the UTC one.
+- The licences in Settings cover every Rust crate compiled into the app and the
+  libraries inside Tectonic.
+- A PDF that was saved is no longer reported as failed when no program on the
+  computer can open it.
+- A damaged settings or corrections file is replaced by the copy made at the
+  last start, and kept as `.damaged`.
+- The window has a content security policy.
+- On macOS 14 and later, the app no longer stops working while its window is
+  hidden (minimised, covered or behind the lock screen). WebKit suspended the
+  page, so a start in the background did not finish until the window was seen.
+- The self-test notes each step in its report and ends after 4 minutes with
+  the last one, instead of waiting forever.
+- Corrections stay with their characters when a line is split, joined or
+  pasted over together with others, and those on replaced text are reported.
+  Before, they were dropped without a word.
+- A sentence longer than a page goes on over the next pages of the PDF; its
+  end was missing. A character or word entry too tall for a page, which cannot
+  break, is reported, wherever it stands in its table.
+- With lazy sounds on, the correction editor no longer calls the app's own
+  readings (我 *o5*) unknown.
+- The editor asks again for every unknown syllable, not only for the first.
+- A lesson saved by a later version with a newer format is refused with a
+  message; it was opened and lost what this version does not know when saved.
+  Lessons are now written as format 2; those of format 1 open as before.
+- Characters missing from the fonts are also reported when the TeX log is not
+  valid UTF-8.
+- Saving a lesson or exporting the corrections replaces the file only once the
+  new one is written whole, so a crash or a full disk no longer destroys it.
+- What is typed while a lesson is being saved still counts as unsaved. The file
+  dialogs now belong to the window, which waits for them.
+- The last moments of typing are kept when the app is closed.
+- Present has a button to leave it, shows notices and errors, and ends when the
+  window leaves full screen by the system's own button.
+- A lesson file with a byte-order mark opens; one with a line break in a
+  reading loses that correction, and a file over 16 MB is refused.
+- A correction stays on its character when the same character is typed or
+  deleted beside it (行人 to 行行人).
+- The correction editor moves with its character when the preview scrolls or the
+  window changes size.
+- Later on a downloaded update hides its button for a day, as before the
+  download; Check now in Settings brings it back.
+- If the dictionary does not load, Try again starts the window again. What is
+  typed while it loads, or after it failed, is kept.
+- Keyboard and screen reader: the preview is one stop for Tab, and the arrow
+  keys, Home and End move among its characters; Tab stays in the correction
+  editor until it closes; the text has a focus ring; corrected, guessed and
+  missing readings say so in words.
+- Long lessons react faster: a keystroke reads only the line it changed.
+- The correction editor never grows taller than the window: the characters of a
+  long word scroll, and Save, Cancel and Reset stay in reach.
+- In a narrow or zoomed window the title and the date keep their place: the
+  buttons shorten, and then the title gets a row of its own.
+- The app carries the licences of all it contains, and the sources of the
+  readings, in one text that Settings opens.
+- When the newest release has no update for the computer's system, Check now
+  says so instead of blaming the connection. `docs/windows-build.md` tells how
+  to offer an installer built by hand as an update.
+- A self-test makes its PDFs in a folder of its own, so it no longer disturbs
+  an open app or another self-test.
+- A self-test keeps its settings and corrections in memory and leaves the files
+  of the user alone. Beside an open app it could write old ones over newer.
+- `scripts/icon.sh` works with one copy of Icon Composer and says what is
+  missing.
+- macOS: the keyboard works again as soon as Present or full screen ends; no key
+  reached the page until a click in the window. Esc ends Present only once: at
+  times the window went back into full screen and stayed there. In full screen,
+  Esc in the correction editor or a dialog closes only that.
+- Undo and Redo of the Edit menu do the same as the keys, also after a
+  correction. The title, the author, the date and the fields of the correction
+  editor each have an undo of their own, which no longer reaches into the lesson
+  text.
+- A click beside the text of the preview followed by a key no longer draws a
+  frame around the preview.
+
 ## [2.1.0] - 2026-12-09
 
 The first version that updates itself: install it by hand once, and later
@@ -301,11 +398,11 @@ This repository holds the teaching tool, and the table below lists its files.
 | --- | --- |
 | `src/App.svelte`, `src/components/`, `src/lib/`, `src/app.css` | The interface in Svelte 5: the layout, the parts of the window, the state and the design tokens (Section 7). |
 | `py/app.py` | The bridge to xjyutping-py: readings with corrections, sorting, candidates, checks and the LaTeX source (Sections 2.2 and 2.3). |
-| `py/test_app.py` | The tests of `app.py` (44 tests). |
+| `py/test_app.py` | The tests of `app.py`. |
 | `py/fonts.json`, `py/glyphs/` | The fonts the teacher chooses from, pinned by sha256, and the code points of each, made by `scripts/glyphs.py` (Section 9.3). |
 | `tex/fonts/` | The fonts' copyright lines and licence texts, shipped in the app. |
 | `src-tauri/src/main.rs` | The Rust commands: compile with Tectonic, open and save lessons, export corrections and the self-test (Section 2.7). |
-| `src-tauri/icons/icon-source.png` | The source of every app icon (Section 6.4). |
+| `src-tauri/icons/icon-source.png` | The light icon at 1024 pixels, which `scripts/icon.sh` exports from `AppIcon.icon` and makes the other sizes from. |
 | `src-tauri/tauri.conf.json`, `capabilities/default.json` | The app, its bundle (sidecar, resources) and what the window may call. |
 | `scripts/vendor.mjs` | Assembles the generated parts before every build (Section 2.6). |
 | `scripts/harvest_bundle.py` | Rebuilds `tex/tl2024/` from the template (Section 2.5). |
@@ -346,7 +443,7 @@ Python or TeX.
 ### 1.2 Answers to the questions asked
 
 - macOS and Windows, with a universal macOS app (Apple Silicon and Intel), unsigned, with the Windows installer built by GitHub Actions.
-- A word correction stays for the whole lesson, including in later sentences, while a character standing alone that is corrected keeps the standard reading elsewhere. All word corrections also go into a local database that can be sent to the maintainer, as an exported file.
+- A word correction stays for the whole lesson, including in later sentences, while a character standing alone that is corrected keeps the standard reading elsewhere. All word corrections also go into a local database that can be sent to the maintainer, as an exported file. (Since 2.0.0 a correction applies to the place where it is made, Section 2.2.)
 - Continuous entry, one entry per line, with the PDF separating characters, words and sentences automatically and adjustably.
 - The PDF only (no `.tex`), and lessons saved and reopened as files.
 - Three columns (characters with rubies, Jyutping, blank), one column per page, the font I.Ming as in `test/main.tex`, with Noto Serif CJK HK as fallback for the characters I.Ming lacks.
@@ -373,12 +470,14 @@ The lesson is one JSON object,
 ```
 
 Each line is segmented once by a plain `Jyutping()`, and the corrections are
-applied on top, a spot before a word before the automatic reading. A word
+applied on top, a spot before a word before the automatic reading. Since 2.0.0
+the app saves every correction as a spot, at one place of one line, also inside
+a word; `words` is read only from older lessons, whose word corrections are
+turned into spots at the places they covered. A word
 correction replaces the readings of every occurrence of its text that starts
 and ends on segment boundaries, so it reaches later sentences wherever
 xjyutping reads those characters as whole segments, and it never cuts a
-dictionary word (行街 does not apply inside 步行|街). A spot applies to a
-character that is not inside a word of two or more characters, including a
+dictionary word (行街 does not apply inside 步行|街). A spot also reaches a
 character with no data.
 
 We did not use `set_jyutping` for word corrections, although it is the
@@ -396,7 +495,7 @@ deletes its record.
 
 ### 2.3 The LaTeX source
 
-`make_tex` checks every syllable against `^[a-z]+[1-6]$`, which also keeps
+`make_tex` checks every syllable against `^[a-z]+[1-6]\Z`, which also keeps
 TeX code out of the readings, and refuses a lesson with a character that has
 no reading. It escapes the title, author, date, entries and the plain-Jyutping
 column in one pass. The template was written from scratch with the look of the
@@ -419,8 +518,8 @@ lost). The characters are set in `\Large` with `ratio=0.5`, which gives about
 The state module (`src/lib/lesson.svelte.ts`, Section 7) holds the lesson,
 and the preview draws each line from the JSON of `app.render`, as one
 `<ruby>` per character. It does not re-render while an
-input method composes, it moves a line's spots and kind when the line is
-edited (by common prefix and suffix, in `app.migrate`), and it keeps the draft
+input method composes, it moves the spots and kinds of edited lines, also over
+a split or a join (by common prefix and suffix of the text, in `app.migrate`), and it keeps the draft
 in the store. In a plain browser (`npx vite`), it uses `localStorage` instead
 of the store, so the interface can be tried without Tauri; only the files and
 the PDF then need the app.
@@ -464,9 +563,15 @@ Terminal.
 Since the app's window and dialogs cannot be driven from a script on macOS,
 a built app accepts `--self-test <report file>`. The window then loads
 Pyodide, reads a sample lesson with a word and a spot correction, and the Rust
-side compiles it exactly as Generate PDF does, but without the save dialog,
+side compiles it exactly as Generate PDF does, but without the save dialog
+and with settings and corrections kept in memory (`kv` in `platform.ts`), as the
+store plugin writes every file it has loaded when the app ends. It
 writes the readings, timings and result to the file and quits with 0 on
-success. The release workflow runs it after each build. On this Mac the
+success. Until then the file lists the steps reached, and after 4 minutes the
+app quits with 2, so the last step says what it waited for. macOS suspends the
+page of a window nobody sees after about 10 s, which hung the test on a locked
+screen until `backgroundThrottling` was set to `disabled` in
+`tauri.conf.json`. The release workflow runs it after each build. On this Mac the
 universal app reported Python loaded in 1.2 s, the corrected readings (銀行
 *ngan4 haang4* inside the sentence, 𠮶 *go2*) and a PDF, in 5.4 s in all.
 
@@ -514,8 +619,8 @@ universal app reported Python loaded in 1.2 s, the corrected readings (銀行
 - The Windows installer is checked only by the self-test of the workflow
   and must still be tried by hand on a Windows computer without TeX or Python,
   including a user name with non-ASCII characters.
-- A sentence whose row is taller than a page cannot break across pages
-  (`longtable` rows do not split), so it moves to the next page whole.
+- A character or word entry taller than a page cannot break (`longtable` rows
+  do not split); the app reports it. Long sentences go on over pages.
 - The app is not signed, so macOS and Windows ask once before opening it.
 - Characters that no bundled Chinese font contains print as a blank; they
   are marked before generating and listed after it. Latin letters have no
@@ -539,7 +644,9 @@ scripts/compile-check.sh
 cd src-tauri && cargo test
 ```
 
-The first runs the 44 tests of `app.py`, the second compiles the fixture for
+`npm test` runs the tests of the TypeScript modules.
+
+The first runs the tests of `app.py`, the second compiles the fixture for
 the three audiences and once with each other font with the bundled engine
 from an empty cache without network and renders the pages to
 `.downloads/check/`. The third tests the Rust helpers.
@@ -568,7 +675,8 @@ the UI it is the third radio button, 廣東話.
 Sentences are written by `_sentence`: the sentence in `\Large` with its
 readings through `\xjyutping{…}{…}`, as before, then the label (English:,
 普通話： or 筆記：) and one writing line per 15 characters, at most three, all
-in a `minipage` so that a sentence never splits across pages. The plain
+in the `sentence` environment of the preamble, which keeps a sentence on one
+page unless it is longer than a page. The plain
 Jyutping of a sentence is no longer printed, since the rubies carry it.
 
 ### 6.3 The tone chart
@@ -593,7 +701,8 @@ so does the self-test of the built app.
 
 ### 6.4 The icon
 
-`src-tauri/icons/icon-source.png` was made once from the attached image with
+This was the icon of 1.x; `scripts/icon.sh` now makes `icon-source.png` from
+`AppIcon.icon`. The first `icon-source.png` was made from the attached image with
 PIL. The paper texture was whitened (grey levels above 200 set to white, the
 ink kept), the ink cropped to its bounding box with a margin, and the
 character centred at 78% of a white tile of 824 pixels with corners of 185

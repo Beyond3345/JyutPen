@@ -3,6 +3,7 @@
 //   public/py.zip           py/app.py, py/fonts.json, py/glyphs/, versions.json and the xjyutping package
 //   src-tauri/resources/texbundle/   TeX Live subset, xjyutping.sty and data, the fonts of py/fonts.json
 //                                    with their licences (tex/fonts/), SHA256SUM
+//   src-tauri/resources/LICENCES.txt   the licences of the app and of all it contains, in one text
 //   src-tauri/binaries/tectonic-<target triple>   the TeX engine
 // The xjyutping packages are read from the sibling repositories (XJYUTPING_PY and
 // XJYUTPING_TEX override the paths); downloads are pinned by sha256 and cached in .downloads/.
@@ -111,6 +112,58 @@ async function texbundle() {
   fs.writeFileSync(path.join(out, 'SHA256SUM'), createHash('sha256').update(lines).digest('hex'))
 }
 
+/** the crates compiled into the app for these targets, each licence text once with the crates it covers */
+function crates(triple) {
+  const targets = triple === 'universal-apple-darwin' ? ['aarch64-apple-darwin', 'x86_64-apple-darwin'] : [triple]
+  const meta = JSON.parse(execFileSync('cargo', ['metadata', '--locked', '--format-version', '1',
+    '--manifest-path', path.join(root, 'src-tauri', 'Cargo.toml'), ...targets.flatMap(t => ['--filter-platform', t])],
+  { encoding: 'utf8', maxBuffer: 1 << 26 }))
+  const used = new Set(meta.resolve.nodes.map(n => n.id))
+  const texts = new Map()
+  const bare = [] // published without a licence file: named with their authors
+  const list = []
+  for (const p of meta.packages.filter(p => used.has(p.id) && p.source)) {
+    const name = `${p.name} ${p.version}`
+    list.push(`${name}: ${p.license ?? p.license_file}`)
+    const dir = path.dirname(p.manifest_path)
+    const files = fs.readdirSync(dir).filter(f => /^(licen[cs]e|copying|notice|unlicense)/i.test(f) && !f.endsWith('.spdx'))
+    if (!files.length) bare.push(`${name}: ${p.authors.join(', ') || 'its authors'}`)
+    for (const f of files) {
+      if (!fs.statSync(path.join(dir, f)).isFile()) continue
+      const text = fs.readFileSync(path.join(dir, f), 'utf8').replaceAll('\r\n', '\n').trim()
+      texts.set(text, [...(texts.get(text) ?? []), name])
+    }
+  }
+  return `${list.sort().join('\n')}\n\nPublished without a licence file, copyright of their authors, under the licence named above:\n${bare.sort().join('\n')}\n\n`
+    + [...texts].map(([text, names]) => `--- ${names.join(', ')}\n\n${text}`).join('\n\n')
+}
+
+function licences(triple) {
+  const parts = {
+    'JyutPen': path.join(root, 'LICENSE'),
+    'xjyutping-py and the readings': path.join(PY, 'LICENSE'),
+    'The xjyutping LaTeX package': path.join(TEX, 'LICENSE'),
+    'TeX Live': path.join(root, 'tex', 'NOTICE.md'),
+    'Tectonic': path.join(root, 'licences', 'Tectonic.txt'),
+    'The libraries in Tectonic': path.join(root, 'licences', 'Tectonic-libraries.txt'),
+    'Fonts': path.join(root, 'tex', 'fonts', 'FONTS.md'),
+    'SIL Open Font License 1.1': path.join(root, 'tex', 'fonts', 'OFL-1.1.txt'),
+    'IPA Font License 1.0': path.join(root, 'tex', 'fonts', 'IPA-Font-License-1.0.md'),
+    'Pyodide (Mozilla Public License 2.0)': path.join(root, 'licences', 'MPL-2.0.txt'),
+    'Python': path.join(root, 'licences', 'Python.txt'),
+    'Tauri': path.join(root, 'node_modules', '@tauri-apps', 'api', 'LICENSE-MIT'),
+    'Svelte': path.join(root, 'node_modules', 'svelte', 'LICENSE.md'),
+    'Lucide': path.join(root, 'licences', 'Lucide.txt'),
+    'Apache License 2.0 (OpenCC)': path.join(root, 'node_modules', '@tauri-apps', 'api', 'LICENSE-APACHE-2.0'),
+  }
+  const rule = '='.repeat(78)
+  const section = (name, body) => `${rule}\n${name}\n${rule}\n\n${body}\n`
+  const text = [...Object.entries(parts).map(([name, file]) =>
+    section(name, fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n').trim())),
+  section('The Rust crates in the app', crates(triple))].join('\n\n')
+  fs.writeFileSync(path.join(root, 'src-tauri', 'resources', 'LICENCES.txt'), text)
+}
+
 async function tectonic(triple) {
   const dir = path.join(root, 'src-tauri', 'binaries')
   fs.mkdirSync(dir, { recursive: true })
@@ -139,5 +192,6 @@ const triple = process.env.TAURI_ENV_TARGET_TRIPLE
 pyodide()
 pyZip()
 await texbundle()
+licences(triple)
 await tectonic(triple)
 console.log(`vendor: ready for ${triple} (xjyutping-py from ${PY}, xjyutping-tex ${texVersion()} from ${TEX})`)

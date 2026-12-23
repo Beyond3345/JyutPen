@@ -29,8 +29,8 @@ permissions:
   contents: write
 
 env:
-  XJYUTPING_PY_COMMIT: 450226ee7daa02faaaadba1bc6e393d4193c1253   # xjyutping-py main, 2026-12-09
-  XJYUTPING_TEX_COMMIT: 9617220001bfdade81125031cc48854bdef06b3b  # xjyutping-tex main, 2026-12-09
+  XJYUTPING_PY_COMMIT: 3e89cd43d70141f1942c1e9bbcd72b23b3c7523d   # xjyutping-py 2.1.0
+  XJYUTPING_TEX_COMMIT: 7450c3d0a746357103c42771dfef67c3402c365f  # xjyutping-tex 2.0.2
 
 jobs:
   release:
@@ -68,6 +68,7 @@ jobs:
               const end = rest.search(/\n(## \[|---|# )/)
               notes = (end < 0 ? rest : rest.slice(0, end)).trim()
             }
+            if (!notes) throw new Error(`CHANGELOG.md has no entry for ${version}`)
             const body = `${notes}\n\n### Installing\n\n`
               + `- macOS 13.3 or later (Apple Silicon and Intel): open \`JyutPen_${version}_universal.dmg\`, drag the app into Applications, open it once and allow it in System Settings, Privacy & Security, "Open anyway" (the app is not signed with an Apple Developer ID).\n`
               + (windows ? `- Windows 10 or 11: run \`JyutPen_${version}_x64-setup.exe\`; if SmartScreen warns about an unknown publisher, choose "More info", then "Run anyway".\n` : '')
@@ -132,6 +133,15 @@ jobs:
         working-directory: JyutPen
       - run: npm test
         working-directory: JyutPen
+      # the tests of py/app.py and main.rs do not depend on the system, so one runs them
+      - if: runner.os == 'macOS'
+        run: |
+          python -m pip install pytest
+          PYTHONPATH=../xjyutping-py/src python -m pytest -q py
+        working-directory: JyutPen
+      - if: runner.os == 'macOS'
+        run: cargo test --locked
+        working-directory: JyutPen/src-tauri
       # the bundled engine and TeX files compile the fixture lesson on this system
       - run: scripts/compile-check.sh --engine-only
         shell: bash

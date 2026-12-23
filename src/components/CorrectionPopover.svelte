@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { store, spanKey } from '../lib/lesson.svelte'
+  import { composing } from '../lib/platform'
   import { python } from '../lib/python'
   import Icon from './Icon.svelte'
 
@@ -14,14 +16,31 @@
   const key = $derived(e && row ? spanKey(row, e.span) : '')
   const cand = $derived(e ? python.candidates(store.readingInput(), e.r, e.active) : null)
 
-  // placed under the character, or above it when there is no room below
-  $effect(() => {
+  // placed under the character, or above it when there is no room below, and
+  // within the window when the character is scrolled out of it
+  function place() {
     if (!pop || !e) return
-    void [e.span.length, e.active, e.note, cand]
-    const a = e.anchor
+    const a = e.anchor.getBoundingClientRect()
     const w = pop.offsetWidth, h = pop.offsetHeight
     left = Math.max(8, Math.min(a.left, innerWidth - w - 8))
-    top = a.bottom + 6 + h > innerHeight ? Math.max(8, a.top - h - 6) : a.bottom + 6
+    top = Math.max(8, Math.min(a.bottom + 6 + h > innerHeight ? a.top - h - 6 : a.bottom + 6, innerHeight - h - 8))
+  }
+  $effect(() => {
+    void [e?.span.length, e?.active, e?.note, cand]
+    place()
+  })
+
+  // it grows out of the character that was clicked
+  let grownFrom: Element | null = null
+  $effect(() => {
+    const anchor = e?.anchor ?? null
+    if (anchor === grownFrom || (anchor && !pop)) return
+    grownFrom = anchor
+    if (!anchor || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const a = anchor.getBoundingClientRect(), p = pop!
+    // placed first, by the effect above
+    untrack(() => (p.style.transformOrigin = `${a.left + a.width / 2 - left}px ${top < a.top ? '100%' : '0'}`))
+    p.animate([{ opacity: 0, transform: 'scale(0.85)' }, {}], { duration: 140, easing: 'ease-out' })
   })
 
   // the field of the clicked character takes the focus when the editor opens
@@ -42,17 +61,26 @@
 
   const save = () => store.saveEditor(inputs.slice(0, e?.span.length ?? 0).map(i => i.value))
 
+  // Tab stays among the fields and buttons, also where the system's Tab skips buttons
+  function onkeydown(ev: KeyboardEvent) {
+    if (ev.key !== 'Tab' || !pop) return
+    ev.preventDefault()
+    const all = [...pop.querySelectorAll<HTMLElement>('input, button:not(:disabled)')]
+    const k = all.indexOf(document.activeElement as HTMLElement)
+    all.at(ev.shiftKey ? Math.max(k, 0) - 1 : (k + 1) % all.length)?.focus()
+  }
+
   function onmousedown(ev: MouseEvent) {
     const t = ev.target as Element
     if (e && pop && !pop.contains(t) && !t.closest('.char')) store.closeEditor(false)
   }
 </script>
 
-<svelte:window {onmousedown} />
+<svelte:window {onmousedown} onresize={place} onscrollcapture={place} />
 
 {#if e && row}
   <div class="pop" bind:this={pop} style:left="{left}px" style:top="{top}px" role="dialog"
-    aria-label="Correct the reading">
+    aria-label="Correct the reading" tabindex="-1" {onkeydown}>
     <p class="scope">
       {#if word}
         Changes <strong>{key}</strong> here only
@@ -67,7 +95,7 @@
           <span class="han">{row.items[p].c}</span>
           <input bind:this={inputs[k]} value={e.vals[p] ?? row.items[p].r ?? ''} spellcheck="false"
             aria-label="Jyutping of {row.items[p].c}" oninput={ev => (e.vals[p] = ev.currentTarget.value)}
-            onfocus={() => (e.active = p)} onkeydown={ev => { if (ev.key === 'Enter') save() }} />
+            onfocus={() => (e.active = p)} onkeydown={ev => { if (ev.key === 'Enter' && !composing(ev)) save() }} />
         </label>
       {/each}
     </div>
@@ -106,11 +134,16 @@
     width: max-content;
     min-width: 300px;
     max-width: min(460px, calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
     padding: 14px;
     border: 1px solid var(--border);
     border-radius: 16px;
     background: var(--surface);
     box-shadow: var(--shadow);
+    outline: none;
   }
   .scope {
     margin: 0 0 12px;
@@ -126,7 +159,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 12px;
+    /* a long word scrolls here, with the buttons in reach; the padding holds the focus rings */
+    flex: 0 1 auto;
+    min-height: 72px;
+    overflow-y: auto;
+    padding: 2px;
+    margin: -2px -2px 10px;
   }
   .field {
     display: flex;
@@ -143,7 +181,7 @@
     width: 6em;
     height: 30px;
     padding: 0 6px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--track-off);
     border-radius: var(--radius-sm);
     background: var(--surface-2);
     font-family: var(--font-mono);
@@ -170,7 +208,7 @@
     gap: 5px;
     height: 26px;
     padding: 0 9px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--track-off);
     border-radius: 13px;
     background: transparent;
     font-family: var(--font-mono);
@@ -178,7 +216,7 @@
     cursor: pointer;
   }
   .chip:hover {
-    border-color: var(--border-strong);
+    border-color: var(--text-3);
     background: var(--hover);
   }
   .chip.given {

@@ -130,6 +130,7 @@ def test_candidates_and_check():
     assert c['given'] == ['go2'] and '兡' not in c['all']
     assert json.loads(app.check(' HONG4')) == {'value': 'hong4', 'valid': True, 'known': True}
     assert not json.loads(app.check('xyz9'))['valid']
+    assert json.loads(app.check('ｈｏｕ２\u3000'))['value'] == 'hou2'
     assert json.loads(app.check('zzz1')) == {'value': 'zzz1', 'valid': True, 'known': False}
 
 
@@ -228,6 +229,46 @@ def test_migrate_keeps_the_corrections_of_an_identical_line():
     assert got['moves'] == [['行，行！', 2, '行，咁行！', 3]]
 
 
+def test_migrate_follows_splits_joins_and_pastes():
+    def edit(old, new, spots, kinds={}):
+        got = json.loads(app.migrate(json.dumps(lesson(new, spots=spots, kinds=kinds)), old))
+        return got['lesson']['spots'], got['lost'], got['lesson']['kinds']
+    # Enter inside a corrected line, and the join that undoes it
+    whole, split = {'去行好': {'1': 'hong4', '2': 'hou3'}}, {'去行': {'1': 'hong4'}, '好': {'0': 'hou3'}}
+    assert edit('去行好\n呀', '去行\n好\n呀', whole) == (split, 0, {})
+    assert edit('去行\n好\n呀', '去行好\n呀', split) == (whole, 0, {})
+    assert edit('去行好', '去行\n好', {}, {'去行好': 'word'})[2] == {'去行': 'word', '好': 'word'}
+    # pasting over the end of one line, a whole line and the start of the next
+    spots = {'去行': {'0': 'heoi2', '1': 'hang4'}, '多謝': {'0': 'do2'}, '好呀': {'1': 'aa1'}}
+    got = edit('去行\n多謝\n好呀', '去街\n呢\n度呀', spots)
+    assert got[:2] == ({'去街': {'0': 'heoi2'}, '度呀': {'1': 'aa1'}, '多謝': {'0': 'do2'}}, 2)
+    # a line cut and pasted elsewhere has its correction again
+    cut = edit('多謝\n好', '好', {'多謝': {'0': 'do2'}})
+    assert cut[:2] == ({'多謝': {'0': 'do2'}}, 1)
+    assert edit('好', '好\n多謝', cut[0])[:2] == (cut[0], 0)
+    # one of two identical lines is edited: both keep the correction
+    assert edit('行\n行', '行\n行呀', {'行': {'0': 'hang4'}})[:2] == ({'行': {'0': 'hang4'}, '行呀': {'0': 'hang4'}}, 0)
+
+
+def test_lesson_formats():
+    for fmt in (None, 1, 2, 'x'):
+        assert json.loads(app.clean(json.dumps(lesson('行', format=fmt))))['lesson']['format'] == 2
+    assert json.loads(app.clean(json.dumps(lesson('行', format=3)))) == {'newer': True}
+
+
+def test_lazy_readings_are_known():
+    known = lambda s, lazy: json.loads(app.check(s, lazy))['known']
+    assert [known('o5', z) for z in ('off', 'on', 'all')] == [False, True, True]
+    assert [known('hoen1', z) for z in ('off', 'on', 'all')] == [False, False, True]
+    assert known('ngo5', 'on') and not known('zzz1', 'all')
+
+
+def test_clean_takes_a_byte_order_mark_and_no_newline_in_a_syllable():
+    file = json.dumps(lesson('好', spots={'好': {'0': 'hou2\n'}}))
+    got = json.loads(app.clean('\ufeff' + file))
+    assert got['lesson']['text'] == '好' and got['lesson']['spots'] == {} and got['dropped'] == ['好 (0)']
+
+
 def test_clean_survives_malformed_parts():
     raw = lesson('x', words=['a'], spots={'行': None, '好': {'²': 'hou2', '02': 'hou3'}}, kinds='odd')
     got = json.loads(app.clean(json.dumps(raw)))['lesson']
@@ -270,10 +311,10 @@ def test_sentences_are_written_out_with_lines_for_notes():
         body = tex(f'{short}\n{long}', audience=audience)
         part = body[body.index('\\section*{'):]
         assert 'longtable' not in part and 'Sentence &' not in part and '句子 &' not in part
-        assert part.count('\\begin{minipage}') == 2 and part.count('{\\small ' + label + '}\\enspace\\hrulefill') == 2
+        assert part.count('\\begin{sentence}') == 2 and part.count('{\\small ' + label + '}\\enspace\\hrulefill') == 2
         assert '\\Large\\xjyutping{我哋去銀行。}{ngo5 dei6 heoi3 ngan4 hong4}' in part
     # one writing line per 15 characters, at most three
-    blocks = tex(f'{short}\n{long}').split('\\begin{minipage}')[1:]
+    blocks = tex(f'{short}\n{long}').split('\\begin{sentence}')[1:]
     assert [b.count('\\hrulefill') for b in blocks] == [1, 2]
 
 
@@ -399,3 +440,26 @@ def test_reading_settings():
     assert readings(rows('你我講', lazy='odd')[0]) == ['nei5', 'ngo5', 'gong2']
     got = json.loads(app.clean(json.dumps(lesson('x', script='hanzi'))))['lesson']
     assert (got['script'], got['lazy']) == ('auto', 'off')
+
+
+def test_migrate_uses_the_caret_among_equal_characters():
+    def edit(old, before, after, spots):
+        new = before.lstrip() + after
+        got = json.loads(app.migrate(json.dumps(lesson(before + after, spots={old: spots})), old, before))
+        return got['lesson']['spots'].get(new), got['lost']
+    hang = {'0': 'hang4'}
+    assert edit('行人', '行', '行人', hang) == ({'1': 'hang4'}, 0)          # typed before it
+    assert edit('行人', '行行', '人', hang) == ({'0': 'hang4'}, 0)          # and after it
+    assert edit('行行人', '', '行人', {'1': 'hang4'}) == ({'0': 'hang4'}, 0)  # the first deleted
+    assert edit('行行人', '行', '人', hang) == ({'0': 'hang4'}, 0)          # the second deleted
+    assert edit('行人', '  行', '行人', hang) == ({'1': 'hang4'}, 0)        # spaces kept aside
+    # a caret away from the edit (undo) changes nothing that is certain
+    assert edit('去行人', '去街行人', '', {'1': 'hang4'}) == ({'2': 'hang4'}, 0)
+    assert edit('去街行人', '', '去行人', {'2': 'hang4'}) == ({'1': 'hang4'}, 0)
+
+
+def test_versions_and_a_file_that_is_no_object():
+    # xjyutping_tex comes from versions.json, which only the built py.zip holds
+    assert json.loads(app.versions())['xjyutping_py']
+    with pytest.raises(ValueError, match='not a lesson'):
+        app.clean('[1]')

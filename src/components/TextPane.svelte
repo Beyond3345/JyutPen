@@ -12,7 +12,7 @@
   }
 
   async function changed() {
-    store.textChanged(area.value)
+    store.textChanged(area.value, area.value.slice(0, area.selectionEnd))
     await tick()
     follow()
   }
@@ -26,7 +26,7 @@
     <span class="barred">Text</span>
     <span class="hint">One word or sentence per line</span>
   </div>
-  <textarea bind:this={area} value={store.lesson.text} {oninput} oncompositionend={changed} onkeyup={follow}
+  <textarea bind:this={area} value={store.pending ?? store.lesson.text} {oninput} oncompositionend={changed} onkeyup={follow}
     onclick={follow} lang="zh-HK" spellcheck="false" aria-label="Lesson text, one entry per line"
     placeholder={'銀行\n我哋聽日去銀行。'}></textarea>
 </section>
@@ -58,13 +58,16 @@
     flex: 1;
     resize: none;
     border: 0;
-    outline: none;
     padding: 8px 16px 16px;
     background: transparent;
     caret-color: var(--brand);
     font-family: var(--font-han);
     font-size: 19px;
     line-height: 1.75;
+  }
+  textarea:focus-visible {
+    outline: 1px solid var(--text-3);
+    outline-offset: -1px;
   }
   textarea::placeholder {
     color: var(--text-3);

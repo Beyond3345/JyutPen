@@ -4,7 +4,7 @@
 // Prevents an additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::{collections::BTreeSet, fs, path::{Path, PathBuf}, process::Command};
+use std::{collections::BTreeSet, fs, io::{Read, Write}, path::{Path, PathBuf}, process::Command, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use tauri::{async_runtime::Mutex, AppHandle, Manager, State, WebviewWindow};
@@ -20,6 +20,8 @@ struct Exported {
     path: Option<String>,
     /// characters the log reports as missing from the chosen fonts
     missing: BTreeSet<String>,
+    /// something is taller than its page, so its end is not in the PDF
+    cut: bool,
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -42,6 +44,68 @@ fn with_ext(mut path: PathBuf, ext: &str) -> PathBuf {
         path.set_file_name(name);
     }
     path
+}
+
+/// Writes a file whole or not at all: beside it first, then renamed over it, so a
+/// crash or a full disk leaves the old file as it was.
+fn write_file(dest: &Path, contents: &str) -> std::io::Result<()> {
+    // through a link, the file it points to is replaced and not the link
+    let dest = fs::canonicalize(dest).unwrap_or_else(|_| dest.to_path_buf());
+    let part = dest.with_file_name(format!(".jyutpen-{}.part", std::process::id()));
+    let written = (|| {
+        let mut file = fs::File::create(&part)?;
+        file.write_all(contents.as_bytes())?;
+        if let Ok(old) = fs::metadata(&dest) {
+            file.set_permissions(old.permissions())?;
+        }
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&part, &dest)
+    })();
+    if written.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    written
+}
+
+/// The store plugin writes its files in place and reads a damaged one as empty.
+/// So each start keeps a copy of a whole file, and puts it back in place of one
+/// that is not JSON (kept as .damaged).
+// ponytail: what was stored after the last start is lost with the file; write
+// the stores through write_file if that matters
+fn guard_store(path: &Path) {
+    let whole = |p: &Path| {
+        fs::read_to_string(p).ok().filter(|t| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(t).is_ok())
+    };
+    let backup = path.with_extension("json.bak");
+    if let Some(text) = whole(path) {
+        let _ = write_file(&backup, &text);
+    } else if path.exists() && fs::rename(path, path.with_extension("json.damaged")).is_ok() {
+        if let Some(text) = whole(&backup) {
+            let _ = write_file(path, &text);
+        }
+    }
+}
+
+/// The largest lesson file that is read; a long lesson has some 100 kB.
+const MAX_LESSON: u64 = 16 << 20;
+
+fn is_lesson(path: &str) -> bool {
+    path.to_lowercase().ends_with(".jyutlesson")
+}
+
+fn read_lesson(path: &Path) -> Result<String, String> {
+    let mut text = String::new();
+    fs::File::open(path).map_err(err)?.take(MAX_LESSON + 1).read_to_string(&mut text).map_err(err)?;
+    if text.len() as u64 > MAX_LESSON {
+        return Err("it is too large to be a lesson".into());
+    }
+    Ok(text)
+}
+
+/// Whether the log reports something taller than its page (a table row cannot break).
+fn is_cut(log: &str) -> bool {
+    log.contains("Overfull \\vbox")
 }
 
 fn missing_chars(log: &str) -> BTreeSet<String> {
@@ -159,6 +223,12 @@ fn tail(text: &str) -> String {
     lines[lines.len().saturating_sub(12)..].join("\n")
 }
 
+/// The folder in the cache where PDFs are made. A self-test, which runs beside an
+/// open app or another self-test, has one of its own and removes it at the end.
+fn job_name() -> String {
+    self_test_report().map_or("job".into(), |_| format!("self-test-{}", std::process::id()))
+}
+
 /// Removes the copies of installed fonts from the job folder, which holds no other font.
 fn remove_fonts(job: &Path) {
     for entry in fs::read_dir(job).into_iter().flatten().flatten() {
@@ -171,12 +241,13 @@ fn remove_fonts(job: &Path) {
 }
 
 /// Compiles `tex` with the bundled Tectonic in the app's cache folder and
-/// returns the PDF and the characters the log reports as missing from the chosen fonts.
+/// returns the PDF, the characters the log reports as missing from the chosen fonts and
+/// whether something was cut off at the end of a page.
 /// The installed fonts it uses are copied next to the lesson for this compile only
 /// (callers hold the ExportLock, so no other compile uses the folder meanwhile).
-async fn compile(app: &AppHandle, tex: String, fonts: &[SystemFontRef]) -> Result<(PathBuf, BTreeSet<String>), String> {
+async fn compile(app: &AppHandle, tex: String, fonts: &[SystemFontRef]) -> Result<(PathBuf, BTreeSet<String>, bool), String> {
     let cache = app.path().app_cache_dir().map_err(err)?;
-    let job = cache.join("job");
+    let job = cache.join(job_name());
     fs::create_dir_all(&job).map_err(err)?;
     remove_fonts(&job);
     let result = async {
@@ -194,7 +265,7 @@ async fn compile(app: &AppHandle, tex: String, fonts: &[SystemFontRef]) -> Resul
     result
 }
 
-async fn run_tectonic(app: &AppHandle, cache: &Path, job: &Path, tex: String) -> Result<(PathBuf, BTreeSet<String>), String> {
+async fn run_tectonic(app: &AppHandle, cache: &Path, job: &Path, tex: String) -> Result<(PathBuf, BTreeSet<String>, bool), String> {
     let source = job.join("lesson.tex");
     let pdf = job.join("lesson.pdf");
     fs::write(&source, tex).map_err(err)?;
@@ -223,34 +294,39 @@ async fn run_tectonic(app: &AppHandle, cache: &Path, job: &Path, tex: String) ->
         let cause = stderr.lines().find(|l| l.starts_with("error:")).unwrap_or("");
         return Err(format!("The PDF could not be made:\n{}\n{cause}", tail(&stderr)));
     }
-    let missing = missing_chars(&fs::read_to_string(job.join("lesson.log")).unwrap_or_default());
-    Ok((pdf, missing))
+    // TeX breaks long log lines between bytes, so the log may not be valid UTF-8
+    let log = fs::read(job.join("lesson.log")).unwrap_or_default();
+    let log = String::from_utf8_lossy(&log);
+    Ok((pdf, missing_chars(&log), is_cut(&log)))
 }
 
 #[tauri::command]
 async fn export_pdf(
     app: AppHandle,
+    window: WebviewWindow,
     lock: State<'_, ExportLock>,
     tex: String,
     name: String,
     fonts: Vec<SystemFontRef>,
 ) -> Result<Exported, String> {
     let _one = lock.0.lock().await;
-    let (pdf, missing) = compile(&app, tex, &fonts).await?;
+    let (pdf, missing, cut) = compile(&app, tex, &fonts).await?;
     let Some(dest) = app
         .dialog()
         .file()
+        .set_parent(&window)
         .add_filter("PDF", &["pdf"])
         .set_file_name(file_name(&name, "pdf"))
         .blocking_save_file()
     else {
-        return Ok(Exported { path: None, missing });
+        return Ok(Exported { path: None, missing, cut });
     };
     let dest = with_ext(dest.into_path().map_err(err)?, "pdf");
     fs::copy(&pdf, &dest).map_err(err)?;
     let shown = dest.display().to_string();
-    app.opener().open_path(shown.clone(), None::<&str>).map_err(err)?;
-    Ok(Exported { path: Some(shown), missing })
+    // the PDF is saved, whether or not this computer has a program that opens it
+    let _ = app.opener().open_path(shown.clone(), None::<&str>);
+    Ok(Exported { path: Some(shown), missing, cut })
 }
 
 /// `--self-test <report file>` on the command line: the window reads a sample
@@ -265,6 +341,21 @@ fn self_test_report() -> Option<PathBuf> {
 #[tauri::command]
 fn self_test() -> bool {
     self_test_report().is_some()
+}
+
+/// The self-test ends with a report after this long, whatever it waits for (the
+/// release workflow stops it after 5 minutes, without one).
+const SELF_TEST_LIMIT: Duration = Duration::from_secs(240);
+
+/// Notes in the report file how far the self-test has come. The last step stays
+/// there when the app hangs or is stopped; a finished report replaces the steps.
+#[tauri::command]
+fn self_test_step(step: String) {
+    if let Some(path) = self_test_report() {
+        if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(file, "step: {step}");
+        }
+    }
 }
 
 /// A TeX source of the self-test, with the installed fonts it uses.
@@ -292,9 +383,10 @@ async fn self_test_done(
         ok &= fits;
     }
     for job in jobs.unwrap_or_default() {
+        self_test_step("compile".into());
         let files: Vec<String> = job.fonts.iter().map(|f| f.file.clone()).collect();
         match compile(&app, job.tex, &job.fonts).await {
-            Ok((pdf, missing)) => {
+            Ok((pdf, missing, _)) => {
                 // an installed font was loaded by TeX (fontspec logs its file) and its copy is gone again
                 let dir = pdf.parent().unwrap_or(Path::new("."));
                 let log = fs::read_to_string(dir.join("lesson.log")).unwrap_or_default();
@@ -321,6 +413,9 @@ async fn self_test_done(
             }
         }
     }
+    if let Ok(cache) = app.path().app_cache_dir() {
+        let _ = fs::remove_dir_all(cache.join(job_name()));
+    }
     report.push_str(if ok { "\nself-test ok\n" } else { "\nself-test FAILED\n" });
     fs::write(&path, report).map_err(err)?;
     app.exit(if ok { 0 } else { 1 });
@@ -343,18 +438,25 @@ fn fits_screen(window: &WebviewWindow) -> (bool, String) {
     (fits, how)
 }
 
+/// Reads the recent lesson at `path`, or one chosen in a dialog. Only .jyutlesson
+/// files are read by path.
 #[tauri::command]
-async fn open_lesson(app: AppHandle) -> Result<Option<(String, String)>, String> {
-    let Some(path) = app
-        .dialog()
-        .file()
-        .add_filter("Lesson", &["jyutlesson"])
-        .blocking_pick_file()
-    else {
-        return Ok(None);
+async fn open_lesson(app: AppHandle, window: WebviewWindow, path: Option<String>) -> Result<Option<(String, String)>, String> {
+    let path = match path {
+        Some(p) if is_lesson(&p) => PathBuf::from(p),
+        Some(_) => return Err("it is not a lesson file".into()),
+        None => match app
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter("Lesson", &["jyutlesson"])
+            .blocking_pick_file()
+        {
+            Some(p) => p.into_path().map_err(err)?,
+            None => return Ok(None),
+        },
     };
-    let path = path.into_path().map_err(err)?;
-    let text = fs::read_to_string(&path).map_err(err)?;
+    let text = read_lesson(&path)?;
     Ok(Some((path.display().to_string(), text)))
 }
 
@@ -363,16 +465,18 @@ async fn open_lesson(app: AppHandle) -> Result<Option<(String, String)>, String>
 #[tauri::command]
 async fn save_lesson(
     app: AppHandle,
+    window: WebviewWindow,
     contents: String,
     name: String,
     path: Option<String>,
 ) -> Result<Option<String>, String> {
-    let known = path.filter(|p| p.to_lowercase().ends_with(".jyutlesson"));
+    let known = path.filter(|p| is_lesson(p));
     let dest = match known {
         Some(p) => PathBuf::from(p),
         None => match app
             .dialog()
             .file()
+            .set_parent(&window)
             .add_filter("Lesson", &["jyutlesson"])
             .set_file_name(file_name(&name, "jyutlesson"))
             .blocking_save_file()
@@ -381,19 +485,21 @@ async fn save_lesson(
             None => return Ok(None),
         },
     };
-    fs::write(&dest, contents).map_err(err)?;
+    write_file(&dest, &contents).map_err(err)?;
     Ok(Some(dest.display().to_string()))
 }
 
 #[tauri::command]
 async fn export_corrections(
     app: AppHandle,
+    window: WebviewWindow,
     contents: String,
     name: String,
 ) -> Result<Option<String>, String> {
     let Some(dest) = app
         .dialog()
         .file()
+        .set_parent(&window)
         .add_filter("JSON", &["json"])
         .set_file_name(file_name(name.trim_end_matches(".json"), "json"))
         .blocking_save_file()
@@ -401,7 +507,7 @@ async fn export_corrections(
         return Ok(None);
     };
     let dest = with_ext(dest.into_path().map_err(err)?, "json");
-    fs::write(&dest, contents).map_err(err)?;
+    write_file(&dest, &contents).map_err(err)?;
     let _ = app.opener().reveal_item_in_dir(&dest);
     Ok(Some(dest.display().to_string()))
 }
@@ -453,6 +559,13 @@ fn update_blocked() -> Option<String> {
         .then(|| "JyutPen is running from the disk image or from where it was downloaded. Move it to Applications, open it from there and update again.".into())
 }
 
+/// The licences of the app and of all it contains (scripts/vendor.mjs), in the program for text files.
+#[tauri::command]
+fn open_licences(app: AppHandle) -> Result<(), String> {
+    let file = app.path().resource_dir().map_err(err)?.join("LICENCES.txt");
+    app.opener().open_path(file.display().to_string(), None::<&str>).map_err(err)
+}
+
 /// The page of the newest release, in the browser (a fixed address, so the
 /// window needs no permission to open links).
 #[tauri::command]
@@ -460,6 +573,60 @@ fn open_release_page(app: AppHandle) -> Result<(), String> {
     app.opener()
         .open_url("https://github.com/Beyond3345/JyutPen/releases/latest", None::<&str>)
         .map_err(err)
+}
+
+/// The usual menu of macOS with an Undo and a Redo of our own: the system's go to the web
+/// view's undo stack, which knows the typing but not the corrections of a lesson.
+#[cfg(target_os = "macos")]
+fn edit_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem};
+    let menu = Menu::default(app)?;
+    for item in menu.items()? {
+        let Some(edit) = item.as_submenu().filter(|m| m.text().is_ok_and(|t| t == "Edit")) else { continue };
+        edit.remove_at(0)?;
+        edit.remove_at(0)?;
+        edit.insert_items(
+            &[
+                &MenuItem::with_id(app, "undo", "Undo", true, Some("Cmd+Z"))?,
+                &MenuItem::with_id(app, "redo", "Redo", true, Some("Shift+Cmd+Z"))?,
+            ],
+            0,
+        )?;
+    }
+    Ok(menu)
+}
+
+/// Sends Undo and Redo to the window (App.svelte), or on to a file dialog in front of it.
+#[cfg(target_os = "macos")]
+fn on_edit_menu(app: &AppHandle, event: tauri::menu::MenuEvent) {
+    use tauri::Emitter;
+    let back = match event.id().as_ref() {
+        "undo" => true,
+        "redo" => false,
+        _ => return,
+    };
+    let (Some(window), Some(mtm)) = (app.get_webview_window("main"), objc2::MainThreadMarker::new()) else { return };
+    let program = objc2_app_kit::NSApplication::sharedApplication(mtm);
+    if window.is_focused().unwrap_or(true) || program.keyWindow().is_none() {
+        let _ = window.emit("undo", back);
+    } else {
+        let action = if back { objc2::sel!(undo:) } else { objc2::sel!(redo:) };
+        // SAFETY: both actions take the sender, here nil
+        unsafe { program.sendAction_to_from(action, None, None) };
+    }
+}
+
+/// Gives the keyboard back to the web view: when a window leaves full screen, tao makes the
+/// view that wry has replaced the first responder, so no key reached the page until a click.
+/// tao does so in a block it queues before the last Resized; this one runs after it. Where
+/// the web view has the keyboard already, as in any other resize, nothing changes.
+#[cfg(target_os = "macos")]
+fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
+    if let (tauri::WindowEvent::Resized(_), Some(w)) = (event, window.get_webview_window(window.label())) {
+        dispatch2::DispatchQueue::main().exec_async(move || {
+            let _ = AsRef::<tauri::Webview>::as_ref(&w).set_focus();
+        });
+    }
 }
 
 fn main() {
@@ -474,6 +641,10 @@ fn main() {
             }
         }));
     }
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.menu(edit_menu).on_menu_event(on_edit_menu).on_window_event(on_window_event);
+    }
     builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -481,10 +652,25 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .manage(ExportLock::default())
-        // a copy of an installed font left by a compile the app did not finish
         .setup(|app| {
+            // before the window reads them; not beside an open app, which may be writing them
+            if let (Ok(data), None) = (app.path().app_data_dir(), self_test_report()) {
+                for name in ["settings.json", "corrections.json"] {
+                    guard_store(&data.join(name));
+                }
+            }
+            if let Some(path) = self_test_report() {
+                let _ = fs::remove_file(path);
+                self_test_step("the app started, the window did not answer yet".into());
+                std::thread::spawn(|| {
+                    std::thread::sleep(SELF_TEST_LIMIT);
+                    self_test_step(format!("none for the rest of {} s\nself-test FAILED", SELF_TEST_LIMIT.as_secs()));
+                    std::process::exit(2);
+                });
+            }
+            // a copy of an installed font left by a compile the app did not finish
             if let Ok(cache) = app.path().app_cache_dir() {
-                remove_fonts(&cache.join("job"));
+                remove_fonts(&cache.join(job_name()));
             }
             Ok(())
         })
@@ -492,6 +678,7 @@ fn main() {
             set_app_icon,
             update_blocked,
             open_release_page,
+            open_licences,
             export_pdf,
             system_font,
             system_font_data,
@@ -499,6 +686,7 @@ fn main() {
             save_lesson,
             export_corrections,
             self_test,
+            self_test_step,
             self_test_done
         ])
         .run(tauri::generate_context!())
@@ -518,6 +706,42 @@ mod tests {
         let log = "Missing character: There is no 𢯎 (U+22BCE) in font I.Ming!\nok\n\
                    Missing character: There is no 𢯎 (U+22BCE) in font Noto!";
         assert_eq!(missing_chars(log), BTreeSet::from(["𢯎".to_string()]));
+        assert!(is_cut("Overfull \\vbox (350.0pt too high) has occurred while \\output is active []"));
+        assert!(!is_cut("Overfull \\hbox (3.0pt too wide) in paragraph"));
+    }
+
+    #[test]
+    fn files_are_replaced_whole() {
+        let dir = std::env::temp_dir().join(format!("jyutpen-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("第一課.jyutlesson");
+        write_file(&file, "one").unwrap();
+        write_file(&file, "two").unwrap();
+        assert_eq!(read_lesson(&file).unwrap(), "two");
+        // a failed write (here onto a folder) leaves nothing behind
+        let folder = dir.join("folder");
+        fs::create_dir(&folder).unwrap();
+        assert!(write_file(&folder, "x").is_err());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+        fs::File::create(&file).unwrap().set_len(MAX_LESSON + 1).unwrap();
+        assert!(read_lesson(&file).is_err());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn damaged_store_comes_back() {
+        let dir = std::env::temp_dir().join(format!("jyutpen-store-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("settings.json");
+        guard_store(&file);
+        assert!(!file.exists());
+        fs::write(&file, r#"{"a":1}"#).unwrap();
+        guard_store(&file);
+        fs::write(&file, r#"{"a":"#).unwrap();
+        guard_store(&file);
+        assert_eq!(fs::read_to_string(&file).unwrap(), r#"{"a":1}"#);
+        assert_eq!(fs::read_to_string(dir.join("settings.json.damaged")).unwrap(), r#"{"a":"#);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

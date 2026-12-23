@@ -34,7 +34,7 @@ export type Row = {
 }
 
 export type Lesson = {
-  format: 1
+  format: 2 // FORMAT of py/app.py
   title: string
   author: string
   date: string

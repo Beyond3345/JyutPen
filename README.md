@@ -73,22 +73,26 @@ PDF.
 
 ### Correcting a reading
 
-A correction applies to the place where it is made, and nowhere else. The
+A correction applies to the place where it is made, and to the same place in
+any line that is exactly the same, and nowhere else. The
 same word or character in another line, or elsewhere in the same line, keeps
 xjyutping's reading: 地下 corrected inside 地下樂團 does not change 地下
 standing alone.
 
 - Clicking any character of a word, shown with a thin line under it, opens
-  the word. The buttons ◀ + and + ▶ add the neighbouring characters, so that
-  several characters can be corrected together.
+  the word. The two Add buttons, with arrows to the left and right, add the
+  neighbouring characters, so that several characters can be corrected
+  together.
 - Clicking a character that stands alone opens that character.
 
-Corrected characters are shown in blue. Lessons saved before 2.0.0 corrected
+Corrected characters are shown in vermilion. Lessons saved before 2.0.0 corrected
 a word in the whole lesson; when such a lesson is opened, each of those
 corrections is kept at every place where it applied, so the lesson reads as
 before and each place can then be changed or reset on its own. Saving the reading xjyutping gave removes the correction,
 and so does Reset. Corrections (n) lists the corrections of the lesson, each
-with its own Reset.
+with its own Reset. Cmd+Z (Ctrl+Z on Windows) takes back the last change of
+the text or of its corrections, and Shift with it (or Ctrl+Y) makes the change
+again.
 
 ### Characters, words and sentences
 
@@ -188,6 +192,9 @@ is kept in the lesson, and a new lesson keeps the choice of the previous one.
 
 ### Lessons
 
+The arrow beside Open lists recent lessons. Cmd (Ctrl on Windows) with N, O,
+S, P or comma is New, Open, Save, Generate PDF or Settings.
+
 New, Open and Save work with lesson files (`.jyutlesson`), which keep the
 text, the title, the author, the date, the students' language and all
 corrections. The lesson on screen is also kept between launches, so closing
@@ -207,9 +214,11 @@ Applications (or any folder you can write to), not run from the disk image.
 
 ### Presenting in class
 
-A− and A+ change the size of the annotated text, and Present shows only the
-annotated text on the whole screen, without the input and the marks. Esc
-leaves it.
+The minus and plus buttons change the size of the annotated text, and Present shows only the
+annotated text on the whole screen, without the input and the marks. Esc,
+or the × in the corner, leaves it. The eye beside it, or H, hides the
+readings for a quiz: click a character to show its reading, and press H again
+to show them all.
 
 ### Sending corrections to the maintainer
 
@@ -285,9 +294,8 @@ Tectonic and the fonts, each checked against a pinned sha256 and cached in
 `.downloads/`. The environment variables `XJYUTPING_PY` and `XJYUTPING_TEX`
 point it at other copies of the two repositories.
 
-The released installers are built by GitHub Actions
-(`.github/workflows/build.yml`), since Tauri cannot build the Windows one on a
-Mac. The workflow checks out xjyutping-py and xjyutping-tex at the commits
+GitHub Actions (`.github/workflows/build.yml`) can build the released
+installers. The workflow checks out xjyutping-py and xjyutping-tex at the commits
 given at its top and builds the Windows installer and the macOS `.dmg`, each
 checked with the self-test described under Testing.
 
@@ -392,25 +400,30 @@ Chinese font is copied to compile.
   rendering, as in CI)
 - `npm run check` checks the types of the interface with svelte-check, which
   also runs before every build
-- `cargo test` in `src-tauri` tests the file name and log helpers
+- `cargo test` in `src-tauri` tests the Rust helpers: file names, logs,
+  writing and recovering files, and font names
 - `JyutPen --self-test <file>` runs a built app, loads every bundled
   font in its window, checks that the window fits its screen and that the
   preview scrolls, reads a sample lesson with corrections, compiles it (and
   once more with each commercial font installed on the computer) with the bundled engine without asking where to
   save, writes a report to the file and quits with 0 on success (on macOS the
   program is `JyutPen.app/Contents/MacOS/JyutPen`, and CI runs
-  it on Windows)
+  it on Windows). It leaves your settings and corrections alone; versions up to
+  2.1.0 open and rewrite them, so close JyutPen before you test one of those
 
 ## Licences
 
 The code of this repository is released under the MIT licence (`LICENSE`).
-The app also ships the following, each under its own licence.
+The app also ships the following, each under its own licence. The texts are in
+`LICENCES.txt` in the app, which the Licences button in Settings opens.
 
 | Part | Licence |
 | --- | --- |
 | xjyutping-py and the xjyutping LaTeX package | MIT and LPPL 1.3c for the code, CC BY-SA 4.0 for the data |
-| Pyodide | MPL 2.0 |
+| Pyodide, with Python | MPL 2.0, PSF License |
 | Tectonic | MIT |
+| Tauri and Svelte | MIT |
+| The Lucide icons | ISC, some MIT |
 | TeX Live 2024 files in `tex/tl2024/` | the free licences of each package, mostly LPPL; see `tex/NOTICE.md` |
 | I.Ming 8.10 | IPA Font License Agreement 1.0 |
 | The other bundled fonts of `py/fonts.json` | SIL Open Font License 1.1, Latin Modern under the GUST Font License |

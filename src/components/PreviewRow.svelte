@@ -33,7 +33,15 @@
     ? `Not in ${fontById(it.nofont).name}, so it is printed in ${fontById(it.printedIn).name}`
     : `${fontById(it.nofont).name} has no glyph for this character and no other font replaces it, so it prints as a blank`
 
+  // what the colours and underlines say, in words
+  const about = (it: Item) => lacks(it) ?? (store.present || !it.cjk ? undefined
+    : !it.r ? 'No reading yet'
+    : it.src === 'word' || it.src === 'spot' ? 'Corrected reading'
+    : it.type === 'm' ? 'One of several readings; check it' : undefined)
+
   function open(e: Event, p: number) {
+    // hiding the readings, a click shows or hides the one of its character
+    if (store.quiz) return void (store.shown[`${r}:${p}`] = !store.shown[`${r}:${p}`])
     store.openEditor(r, p, e.currentTarget as Element)
   }
 </script>
@@ -42,10 +50,10 @@
 {#snippet reading(syl: string | null)}{#if syl && store.fancyPreview && /^[a-z]+[1-6]$/.test(syl)}{@const tone = syl.slice(-1)}{syl.slice(0, -1)}<svg
   class="tone" viewBox="0 0 59 70" aria-hidden="true"><line x1="11" x2="51" y1={pitchY(CONTOUR[tone][0])}
   y2={pitchY(CONTOUR[tone][1])} /></svg><span class="number" class:high={tone < '3'}>{tone}</span>{:else}{syl ?? '?'}{/if}{/snippet}
-{#snippet char(p: number)}{@const it = row.items[p]}<span class="char" role="button" tabindex="0"
+{#snippet char(p: number)}{@const it = row.items[p]}<span class="char" role="button" tabindex="-1"
   data-row={r} data-i={p} class:missing={!it.r} class:word={!!it.r && it.src === 'word'}
   class:spot={!!it.r && it.src === 'spot'} class:guess={!!it.r && it.src === 'auto' && it.type === 'm'}
-  class:replaced={!!it.printedIn} class:noglyph={!!it.nofont && !it.printedIn} title={lacks(it)}
+  class:landed={store.landed.includes(`${r}:${p}`)} class:hide={store.quiz && !store.shown[`${r}:${p}`]} class:replaced={!!it.printedIn} class:noglyph={!!it.nofont && !it.printedIn} title={about(it)}
   onclick={e => open(e, p)} onkeydown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e, p) } }}
   ><ruby>{it.c}<rt>{@render reading(it.r)}</rt></ruby></span>{/snippet}
 
@@ -56,7 +64,7 @@
     {#if row.cjk}
       <div class="meta">
         {#if row.duplicate}<span class="dup">printed once</span>{/if}
-        <button class="tag" class:chosen={!!store.lesson.kinds[row.line]} onclick={() => store.cycleKind(r)}
+        <button class="tag" tabindex="-1" class:chosen={!!store.lesson.kinds[row.line]} onclick={() => store.cycleKind(r)}
           title="The section of the PDF; click to change (automatic, Character, Word, Sentence)">
           {KIND_LABEL[row.kind!]}
         </button>
@@ -86,6 +94,12 @@
       background: var(--correct-soft);
     }
   }
+  /* without movement the mark stays for as long as the row is flagged */
+  @media (prefers-reduced-motion: reduce) {
+    .row.flash {
+      background: var(--correct-soft);
+    }
+  }
   .text {
     flex: 1;
     min-width: 0;
@@ -111,6 +125,16 @@
   .char:hover {
     background: var(--correct-soft);
   }
+  /* a small pulse where a correction landed */
+  .char.landed {
+    display: inline-block;
+    animation: land 0.25s ease-out;
+  }
+  @keyframes land {
+    50% {
+      transform: scale(1.18);
+    }
+  }
   rt {
     font-family: var(--font-jyutping);
     font-size: 0.4em;
@@ -118,6 +142,11 @@
     letter-spacing: 0.01em;
     color: var(--text-2);
     user-select: none;
+    transition: opacity 0.15s ease-out, visibility 0.15s;
+  }
+  .char.hide rt {
+    visibility: hidden;
+    opacity: 0;
   }
   .tone {
     width: 0.59em;
