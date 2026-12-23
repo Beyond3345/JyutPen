@@ -508,6 +508,13 @@ JYUTPING
 \usepackage{setspace}
 \usepackage{array}
 \usepackage{longtable}
+\usepackage{etoolbox}
+% longtable ends its pages (in two places) with glue that shrinks without limit, so TeX
+% says nothing of a row taller than the page. Shrinking only by the depth that a page may
+% have below its last line, the log has the "Overfull \vbox" that the app looks for.
+\makeatletter
+\@tfor\next:=12\do{\patchcmd\LT@output{\copy\LT@foot\vss}{\copy\LT@foot\vskip\z@\@minus\maxdepth}{}{\errmessage{longtable has changed}}}
+\makeatother
 \usepackage{xjyutping}
 \setstretch{1.5}
 \pagestyle{plain}

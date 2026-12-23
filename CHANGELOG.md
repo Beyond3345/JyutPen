@@ -51,7 +51,7 @@ human or agent.
   Before, they were dropped without a word.
 - A sentence longer than a page goes on over the next pages of the PDF; its
   end was missing. A character or word entry too tall for a page, which cannot
-  break, is reported.
+  break, is reported, wherever it stands in its table.
 - With lazy sounds on, the correction editor no longer calls the app's own
   readings (我 *o5*) unknown.
 - The editor asks again for every unknown syllable, not only for the first.
