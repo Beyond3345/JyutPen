@@ -29,8 +29,8 @@ permissions:
   contents: write
 
 env:
-  XJYUTPING_PY_COMMIT: ebc62aa37c99cfeb8cbe170bd5829c0201325523   # xjyutping-py 2.0.1
-  XJYUTPING_TEX_COMMIT: b454e6b726bace8869f9a1221ce438b4922d0af7  # xjyutping-tex 2.0.1
+  XJYUTPING_PY_COMMIT: 3e89cd43d70141f1942c1e9bbcd72b23b3c7523d   # xjyutping-py 2.1.0
+  XJYUTPING_TEX_COMMIT: 7450c3d0a746357103c42771dfef67c3402c365f  # xjyutping-tex 2.0.2
 
 jobs:
   release:

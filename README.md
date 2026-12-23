@@ -294,9 +294,8 @@ Tectonic and the fonts, each checked against a pinned sha256 and cached in
 `.downloads/`. The environment variables `XJYUTPING_PY` and `XJYUTPING_TEX`
 point it at other copies of the two repositories.
 
-The released installers are built by GitHub Actions
-(`.github/workflows/build.yml`), since Tauri cannot build the Windows one on a
-Mac. The workflow checks out xjyutping-py and xjyutping-tex at the commits
+GitHub Actions (`.github/workflows/build.yml`) can build the released
+installers. The workflow checks out xjyutping-py and xjyutping-tex at the commits
 given at its top and builds the Windows installer and the macOS `.dmg`, each
 checked with the self-test described under Testing.
 

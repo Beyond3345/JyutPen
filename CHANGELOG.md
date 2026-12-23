@@ -18,7 +18,14 @@ human or agent.
 
 # Part I: Releases
 
-## [Unreleased]
+## [2.2.0] - 2026-12-23
+
+### Changed
+
+- Readings from xjyutping-tex 2.0.2 and xjyutping-py 2.1.0: 行 "shop" is hong2
+  in 金行, 錶行, 米行 and others, 將 "general" zoeng3 in 海軍上將, 零 leng4 in
+  十零個, 呢趟 ni1 tong3, and single words such as 房門 fong2 mun4. Characters
+  copied from a PDF as radicals or compatibility forms are read too.
 
 ### Added
 
