@@ -575,6 +575,60 @@ fn open_release_page(app: AppHandle) -> Result<(), String> {
         .map_err(err)
 }
 
+/// The usual menu of macOS with an Undo and a Redo of our own: the system's go to the web
+/// view's undo stack, which knows the typing but not the corrections of a lesson.
+#[cfg(target_os = "macos")]
+fn edit_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem};
+    let menu = Menu::default(app)?;
+    for item in menu.items()? {
+        let Some(edit) = item.as_submenu().filter(|m| m.text().is_ok_and(|t| t == "Edit")) else { continue };
+        edit.remove_at(0)?;
+        edit.remove_at(0)?;
+        edit.insert_items(
+            &[
+                &MenuItem::with_id(app, "undo", "Undo", true, Some("Cmd+Z"))?,
+                &MenuItem::with_id(app, "redo", "Redo", true, Some("Shift+Cmd+Z"))?,
+            ],
+            0,
+        )?;
+    }
+    Ok(menu)
+}
+
+/// Sends Undo and Redo to the window (App.svelte), or on to a file dialog in front of it.
+#[cfg(target_os = "macos")]
+fn on_edit_menu(app: &AppHandle, event: tauri::menu::MenuEvent) {
+    use tauri::Emitter;
+    let back = match event.id().as_ref() {
+        "undo" => true,
+        "redo" => false,
+        _ => return,
+    };
+    let (Some(window), Some(mtm)) = (app.get_webview_window("main"), objc2::MainThreadMarker::new()) else { return };
+    let program = objc2_app_kit::NSApplication::sharedApplication(mtm);
+    if window.is_focused().unwrap_or(true) || program.keyWindow().is_none() {
+        let _ = window.emit("undo", back);
+    } else {
+        let action = if back { objc2::sel!(undo:) } else { objc2::sel!(redo:) };
+        // SAFETY: both actions take the sender, here nil
+        unsafe { program.sendAction_to_from(action, None, None) };
+    }
+}
+
+/// Gives the keyboard back to the web view: when a window leaves full screen, tao makes the
+/// view that wry has replaced the first responder, so no key reached the page until a click.
+/// tao does so in a block it queues before the last Resized; this one runs after it. Where
+/// the web view has the keyboard already, as in any other resize, nothing changes.
+#[cfg(target_os = "macos")]
+fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
+    if let (tauri::WindowEvent::Resized(_), Some(w)) = (event, window.get_webview_window(window.label())) {
+        dispatch2::DispatchQueue::main().exec_async(move || {
+            let _ = AsRef::<tauri::Webview>::as_ref(&w).set_focus();
+        });
+    }
+}
+
 fn main() {
     let mut builder = tauri::Builder::default();
     // one copy at a time: two would overwrite each other's draft, history and PDF
@@ -586,6 +640,10 @@ fn main() {
                 let _ = w.set_focus();
             }
         }));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.menu(edit_menu).on_menu_event(on_edit_menu).on_window_event(on_window_event);
     }
     builder
         .plugin(tauri_plugin_updater::Builder::new().build())

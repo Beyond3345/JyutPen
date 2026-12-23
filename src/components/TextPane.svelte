@@ -19,14 +19,6 @@
 
   // an input method's composing text is not read until it is committed
   const oninput = (e: Event) => { if (!(e as InputEvent).isComposing) changed() }
-
-  // Undo of the Edit menu; the keys are handled in App.svelte, for the whole window
-  function onbeforeinput(e: InputEvent) {
-    if (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo') return
-    e.preventDefault()
-    if (e.inputType === 'historyUndo') store.undo()
-    else store.redo()
-  }
 </script>
 
 <section aria-label="Lesson text" hidden={store.present}>
@@ -34,7 +26,7 @@
     <span class="barred">Text</span>
     <span class="hint">One word or sentence per line</span>
   </div>
-  <textarea bind:this={area} value={store.pending ?? store.lesson.text} {oninput} {onbeforeinput} oncompositionend={changed} onkeyup={follow}
+  <textarea bind:this={area} value={store.pending ?? store.lesson.text} {oninput} oncompositionend={changed} onkeyup={follow}
     onclick={follow} lang="zh-HK" spellcheck="false" aria-label="Lesson text, one entry per line"
     placeholder={'銀行\n我哋聽日去銀行。'}></textarea>
 </section>

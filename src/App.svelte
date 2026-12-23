@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { store, fontById } from './lib/lesson.svelte'
-  import { composing, setWindowTitle, useFont } from './lib/platform'
+  import { composing, onMenuUndo, setWindowTitle, useFont } from './lib/platform'
+  import { FieldHistory } from './lib/history'
   import Header from './components/Header.svelte'
   import TextPane from './components/TextPane.svelte'
   import PreviewPane from './components/PreviewPane.svelte'
@@ -11,7 +12,10 @@
   import Toast from './components/Toast.svelte'
   import UpdateDialog from './components/UpdateDialog.svelte'
 
-  onMount(() => void store.init())
+  onMount(() => {
+    store.init()
+    onMenuUndo(undo)
+  })
 
   // the file name or the title, and a dot while there are unsaved changes
   $effect(() => {
@@ -29,6 +33,35 @@
 
   const mac = navigator.platform.startsWith('Mac')
 
+  // behind an open dialog and in Present a change would not be seen, or not expected
+  const away = () => store.present || !!document.querySelector('dialog[open]')
+
+  const fields = new FieldHistory()
+  const field = (t: EventTarget | null) => (t instanceof HTMLInputElement && t.type === 'text' ? t : null)
+
+  /** Undo or Redo, of the keys, the Edit menu of macOS and the context menu of Windows: a
+      one-line field has its own; anywhere else it is that of the lesson text and its corrections */
+  function undo(back: boolean) {
+    const f = field(document.activeElement)
+    if (f) {
+      if (fields.step(f, back)) f.dispatchEvent(new Event('input', { bubbles: true }))
+    } else if (!away()) {
+      if (back) store.undo()
+      else store.redo()
+    }
+  }
+
+  function onbeforeinput(e: InputEvent) {
+    if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
+      e.preventDefault()
+      undo(e.inputType === 'historyUndo')
+    } else if (!e.isComposing && !e.inputType.includes('Composition')) oncompositionstart(e)
+  }
+
+  // what an input method composes is one step
+  const oncompositionstart = (e: Event) => { const f = field(e.target); if (f) fields.before(f) }
+  const oninput = (e: Event) => { const f = field(e.target); if (f) fields.changed(f, performance.now()) }
+
   function onkeydown(e: KeyboardEvent) {
     if (composing(e)) return
     if (e.key === 'Escape') {
@@ -36,23 +69,18 @@
       else if (store.present) store.setPresent(false)
     }
     const key = e.key.toLowerCase()
-    // behind an open dialog and in Present a change would not be seen, or not expected
-    const away = store.present || !!document.querySelector('dialog[open]')
     if ((e.metaKey || e.ctrlKey) && key === 's') {
       e.preventDefault()
       store.save(e.shiftKey)
     }
-    // a one-line field keeps its own undo; the lesson text and its corrections have this one
-    if ((e.metaKey || e.ctrlKey) && (key === 'z' || key === 'y') && !(e.target instanceof HTMLInputElement)) {
+    // on a Mac, Ctrl+N, O, P and Y edit or move about in the text, so only Cmd counts there
+    if ((mac ? e.metaKey : e.ctrlKey) && !e.altKey && (key === 'z' || key === 'y')) {
       e.preventDefault()
-      if (away) return
-      if (key === 'y' || e.shiftKey) store.redo()
-      else store.undo()
+      undo(key === 'z' && !e.shiftKey)
     }
-    // on a Mac, Ctrl+N, O and P move about in the text, so only Cmd counts there
     if ((mac ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey && ['n', 'o', 'p', ','].includes(key)) {
       e.preventDefault()
-      if (away || e.repeat) return
+      if (away() || e.repeat) return
       if (key === ',') store.settingsOpen = true
       else if (!store.ready) return
       else if (key === 'n') store.newLesson()
@@ -63,7 +91,7 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} {onbeforeinput} {oncompositionstart} {oninput} />
 
 <div class="app" class:present={store.present}>
   <Header />

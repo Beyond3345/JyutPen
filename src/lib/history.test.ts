@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { History, movedRecords, type Step } from './history.ts'
+import { FieldHistory, History, movedRecords, type Step } from './history.ts'
 
 function editor() {
   const h = new History<string>()
@@ -56,4 +56,27 @@ test('records that move to where another was are all kept', async () => {
     else db.delete(k)
   }
   assert.deepEqual([...db], [['c|b|0', { n: 1, line: 'b', index: 0 }], ['c|c|0', { n: 2, line: 'c', index: 0 }]])
+})
+
+test('each field has its own undo, which ends where the app changed the field', () => {
+  const h = new FieldHistory(), title = { value: 'T' }, author = { value: '' }
+  const type = (f: { value: string }, value: string, at: number) => { h.before(f); f.value = value; h.changed(f, at) }
+  assert.equal(h.step(title, true), false)
+  type(title, 'Ti', 0)
+  type(author, 'a', 5000)
+  type(title, 'Tit', 10_000)
+  assert.ok(h.step(title, true))
+  assert.equal(title.value, 'Ti')
+  assert.ok(h.step(title, true))
+  assert.equal(title.value, 'T')
+  assert.equal(h.step(title, true), false)
+  assert.equal(author.value, 'a')
+  assert.ok(h.step(title, false))
+  assert.equal(title.value, 'Ti')
+  title.value = 'another lesson'
+  assert.equal(h.step(title, true), false)
+  type(title, 'another', 20_000)
+  assert.ok(h.step(title, true))
+  assert.equal(h.step(title, true), false)
+  assert.equal(title.value, 'another lesson')
 })

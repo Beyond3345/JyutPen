@@ -107,6 +107,11 @@ export async function onLeaveFullscreen(done: () => void) {
   await w.onResized(async () => { if (!(await w.isFullscreen())) done() })
 }
 
+/** calls back for Undo (true) and Redo (false) of the Edit menu of macOS (edit_menu in main.rs) */
+export async function onMenuUndo(undo: (back: boolean) => void) {
+  if (TAURI) await getCurrentWindow().listen<boolean>('undo', e => undo(e.payload))
+}
+
 const faces = new Map<string, Promise<boolean>>()
 const wanted: Record<string, string> = {}
 

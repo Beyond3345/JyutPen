@@ -53,3 +53,41 @@ export class History<D> {
     this.#typed = -Infinity
   }
 }
+
+type Field = { value: string }
+
+/** Undo of the one-line fields, each for itself. The browser has one stack for the whole
+    page, so its Undo in the title could take back what was typed in the lesson. */
+export class FieldHistory {
+  #fields = new WeakMap<Field, { steps: History<string>; value: string }>()
+  #before: string | undefined
+
+  /** call before a change by the user, with the field as it still is */
+  before(f: Field) {
+    // not over a value the app put there since, such as the title of another lesson
+    if (this.#fields.get(f)?.value !== f.value) this.#fields.set(f, { steps: new History(), value: f.value })
+    this.#before = f.value
+  }
+
+  /** call after it, with the time */
+  changed(f: Field, at: number) {
+    const field = this.#fields.get(f)
+    if (!field) return
+    if (this.#before !== undefined && this.#before !== f.value) field.steps.push(this.#before, at)
+    this.#before = undefined
+    field.value = f.value
+  }
+
+  /** puts back the value of the step before (or after); false when there is none */
+  step(f: Field, back: boolean) {
+    const field = this.#fields.get(f)
+    if (field?.value !== f.value) return false
+    let to: Step<string> | undefined
+    // an input method that was cancelled leaves a step without a change
+    do to = field.steps.step(back, () => ({ doc: f.value, records: new Map() }))
+    while (to && to.doc === f.value)
+    if (to) f.value = field.value = to.doc
+    this.#before = undefined
+    return !!to
+  }
+}

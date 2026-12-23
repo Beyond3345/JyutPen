@@ -19,8 +19,9 @@
     const stop = (e.target as Element).closest<HTMLElement>(STOPS)
     inside = !!stop
     if (stop) last = stop
-    // not after a click beside the text, which would scroll to that character
     else if (rows.matches(':focus-visible')) (last?.isConnected ? last : rows.querySelector<HTMLElement>(STOPS))?.focus()
+    // a click beside the text: the pane keeps no focus, or the next key would draw its frame
+    else rows.blur()
   }
 
   function onkeydown(e: KeyboardEvent) {

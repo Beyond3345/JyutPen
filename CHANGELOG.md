@@ -93,8 +93,18 @@ human or agent.
   to offer an installer built by hand as an update.
 - A self-test makes its PDFs in a folder of its own, so it no longer disturbs
   an open app or another self-test.
+- A self-test keeps its settings and corrections in memory and leaves the files
+  of the user alone. Beside an open app it could write old ones over newer.
 - `scripts/icon.sh` works with one copy of Icon Composer and says what is
   missing.
+- macOS: the keyboard works again as soon as Present or full screen ends; no key
+  reached the page until a click in the window.
+- Undo and Redo of the Edit menu do the same as the keys, also after a
+  correction. The title, the author, the date and the fields of the correction
+  editor each have an undo of their own, which no longer reaches into the lesson
+  text.
+- A click beside the text of the preview followed by a key no longer draws a
+  frame around the preview.
 
 ## [2.1.0] - 2026-12-09
 
@@ -544,7 +554,9 @@ Terminal.
 Since the app's window and dialogs cannot be driven from a script on macOS,
 a built app accepts `--self-test <report file>`. The window then loads
 Pyodide, reads a sample lesson with a word and a spot correction, and the Rust
-side compiles it exactly as Generate PDF does, but without the save dialog,
+side compiles it exactly as Generate PDF does, but without the save dialog
+and with settings and corrections kept in memory (`kv` in `platform.ts`), as the
+store plugin writes every file it has loaded when the app ends. It
 writes the readings, timings and result to the file and quits with 0 on
 success. Until then the file lists the steps reached, and after 4 minutes the
 app quits with 2, so the last step says what it waited for. macOS suspends the
