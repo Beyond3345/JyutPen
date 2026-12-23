@@ -20,7 +20,19 @@ export type KV = {
   save(): Promise<void>
 }
 
-export async function kv(name: string): Promise<KV> {
+/** memory: for the self-test, which may run beside an open app: the store plugin writes every
+    file it has loaded when the app ends, over what the open app stored meanwhile */
+export async function kv(name: string, memory: boolean): Promise<KV> {
+  if (memory) {
+    const m = new Map<string, unknown>()
+    return {
+      async get<T>(k: string) { return m.get(k) as T | undefined },
+      async set(k, v) { m.set(k, v) },
+      async delete(k) { return m.delete(k) },
+      async entries<T>() { return [...m] as [string, T][] },
+      async save() {},
+    }
+  }
   if (TAURI) return (await load(name, { autoSave: 300 })) as unknown as KV
   const key = (k: string) => `${name}:${k}`
   return {

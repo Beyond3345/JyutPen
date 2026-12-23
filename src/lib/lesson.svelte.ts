@@ -124,8 +124,9 @@ class Store {
   #records: Promise<unknown> = Promise.resolve()
 
   async init() {
-    const settings = await kv('settings.json')
-    this.#db = await kv('corrections.json')
+    const testing = await commands.selfTest()
+    const settings = await kv('settings.json', testing)
+    this.#db = await kv('corrections.json', testing)
     this.lesson = { ...blank(null), ...((await settings.get<Lesson>('draft')) ?? {}), format: 2 }
     this.path = (await settings.get<string>('path')) ?? null
     this.recent = (await settings.get<string[]>('recent')) ?? []
@@ -138,7 +139,6 @@ class Store {
     this.appIcon = APP_ICONS.find(([k]) => k === icon)?.[0] ?? 'A'
     if (this.appIcon !== 'A') commands.setAppIcon(this.appIcon).catch(() => {})
     onLeaveFullscreen(() => { if (this.present) this.setPresent(false) })
-    const testing = await commands.selfTest()
     const step = (s: string) => { if (testing) void commands.selfTestStep(s) }
     step('settings read, Python loads')
     updater.init(this.#settings, testing)

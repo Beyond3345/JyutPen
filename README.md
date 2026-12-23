@@ -409,7 +409,8 @@ Chinese font is copied to compile.
   once more with each commercial font installed on the computer) with the bundled engine without asking where to
   save, writes a report to the file and quits with 0 on success (on macOS the
   program is `JyutPen.app/Contents/MacOS/JyutPen`, and CI runs
-  it on Windows)
+  it on Windows). It leaves your settings and corrections alone; versions up to
+  2.1.0 open and rewrite them, so close JyutPen before you test one of those
 
 ## Licences
 
